@@ -13,7 +13,7 @@ WHITE = (218, 231, 224)
 PROJECTOR = pygame.Rect(39, 84, 65, 40)
 TERMINAL = pygame.Rect(161, 52, 78, 48)
 POWER = pygame.Rect(296, 84, 65, 40)
-DOOR = pygame.Rect(171, 263, 58, 28)
+DOOR = pygame.Rect(171, 263, 58, 22)
 START = (200, 248)
 FLOOR_ROUTE = ((112, 146), (157, 146), (157, 198), (284, 198))
 PANEL_ROUTE = ((83, 111), (150, 111), (150, 164), (316, 164))
@@ -68,7 +68,7 @@ def room_surface():
     surface.fill(METAL, DOOR)
     pygame.draw.rect(surface, EDGE, DOOR, 1)
     surface.fill(INK, DOOR.inflate(-12, -6))
-    draw_text(surface, "ARCADE", (200, 276), WHITE, anchor="center")
+    draw_text(surface, "ARCADE", (200, 274), WHITE, anchor="center")
     return surface
 
 
