@@ -43,7 +43,8 @@ class FinalChallengeScene(BaseScene):
         self.response = ""
         self.cursor = 0
         self.power = list(POWER_ANSWER) if self.powered else [0, 1, 0]
-        self.timeline = list(TIMELINE_ANSWER) if self.recovered else [3, 1, 0]
+        self.timeline = []
+        self.record_cursor = 0
         self.pin = ""
         self.page = 0
         self.static = art.room_surface()
@@ -202,7 +203,7 @@ class FinalChallengeScene(BaseScene):
             if action in ("left", "right"):
                 self.page = (self.page + (-1 if action == "left" else 1)) % max(len(self.evidence), 1)
         elif self.panel in ("power", "timeline"):
-            self.handle_reconstruction(action)
+            self.handle_reconstruction(action, event.key)
         elif self.panel == "scan" and action == "ok":
             self.mapped = True
             self.remember("seal")
@@ -210,6 +211,8 @@ class FinalChallengeScene(BaseScene):
         elif self.panel == "cat_slot" and action == "ok":
             self.remember("cat")
             self.open(("clue", "cat"))
+        elif self.panel == "memory_done" and action == "ok":
+            self.replay_memory()
         elif self.panel == "security":
             self.handle_password(event)
         elif self.panel == "choice":
@@ -217,36 +220,62 @@ class FinalChallengeScene(BaseScene):
         elif self.panel == "consent" and action == "ok":
             self.finish()
 
-    def handle_reconstruction(self, action):
-        power = self.panel == "power"
-        slots = self.power if power else self.timeline
+    def handle_reconstruction(self, action, key):
+        if self.panel == "timeline":
+            if action in ("left", "right"):
+                self.record_cursor = (self.record_cursor + (-1 if action == "left" else 1)) % len(EVENTS)
+            elif key == pygame.K_BACKSPACE:
+                if self.timeline:
+                    self.timeline.pop()
+                    self.response = ""
+            elif key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                self.verify_reconstruction(power=False)
+            elif action == "ok" and self.record_cursor not in self.timeline and len(self.timeline) < 3:
+                self.timeline.append(self.record_cursor)
+                self.response = ""
+            return
+
         if action in ("left", "right"):
-            self.cursor = (self.cursor + (-1 if action == "left" else 1)) % len(slots)
+            self.cursor = (self.cursor + (-1 if action == "left" else 1)) % len(self.power)
         elif action in ("up", "down"):
-            count = len(POWER_FIELDS[self.cursor][1]) if power else len(EVENTS)
-            slots[self.cursor] = (slots[self.cursor] + (1 if action == "up" else -1)) % count
+            count = len(POWER_FIELDS[self.cursor][1])
+            self.power[self.cursor] = (self.power[self.cursor] + (1 if action == "up" else -1)) % count
             self.response = ""
         elif action == "ok":
-            required = {"wiring", "motor"} if power else {"opening", "crowd", "miao", "seal"}
-            if not required <= self.evidence:
-                self.response = ("CHECK THE SERVICE CARD AND MOTOR TAG." if power else
-                                 "CHECK BOTH FRAGMENTS, THE DOOR LOG AND MIAO'S MEMORY.")
-            elif tuple(slots) != (POWER_ANSWER if power else TIMELINE_ANSWER):
-                self.response = ("CIRCUIT REJECTED. TRACE FEED, MOTOR, THEN LOAD." if power else
-                                 "TIMELINE REJECTED. COMPARE THE EVENT RECORDS.")
-            elif power:
-                self.powered = True
-                self.remember("power_word")
-                self.open("power_done")
-                self.say(("SYSTEM", "Reverse Gear engaged. The motor is releasing the door."),
-                         ("CORE", "Departure detected. Why would anyone leave during a perfect night?"))
-            else:
-                self.recovered = True
-                self.remember("memory_word")
-                self.open("memory_done")
-                self.say(("SYSTEM", "18:42. The tournament starts. All exit controls respond."),
-                         ("CORE", "The last match ended. Their names disappeared from the board."),
-                         ("MIAO MEOW", "They were going home. You counted it as losing them."))
+            self.verify_reconstruction(power=True)
+
+    def verify_reconstruction(self, power):
+        sources = (("wiring", "motor") if power else ("opening", "crowd", "miao", "seal"))
+        missing = [EVIDENCE[key][0] for key in sources if key not in self.evidence]
+        if missing:
+            self.response = "MISSING: " + " / ".join(missing)
+        elif power and tuple(self.power) != POWER_ANSWER:
+            self.response = "CIRCUIT REJECTED. CHECK THE FEED, MOTOR AND LOAD."
+        elif not power and len(self.timeline) < len(TIMELINE_ANSWER):
+            self.response = "PLACE THREE DISTINCT RECORDS BEFORE VERIFYING."
+        elif not power and tuple(self.timeline) != TIMELINE_ANSWER:
+            self.response = "TIMELINE REJECTED. BACKSPACE TO REMOVE A CARD."
+        elif power:
+            self.powered = True
+            self.remember("power_word")
+            self.open("power_done")
+            self.say(("SYSTEM", "Reverse Gear engaged. The motor is releasing the door."),
+                     ("CORE", "Departure detected. Why would anyone leave during a perfect night?"))
+        else:
+            self.recovered = True
+            self.remember("memory_word")
+            self.open("memory_done")
+            self.replay_memory()
+
+    def replay_memory(self):
+        self.say(("SYSTEM", "18:42. The tournament starts. All exit controls respond."),
+                 ("CORE", "The last match ended. Their names disappeared from the board."),
+                 ("MIAO MEOW", "They were going home. You counted it as losing them."))
+        self.replay_started = self.time
+        self.dialogue.on_line = self.restart_replay_beat
+
+    def restart_replay_beat(self, index, line):
+        self.replay_started = self.time
 
     def handle_password(self, event):
         if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
@@ -297,15 +326,13 @@ class FinalChallengeScene(BaseScene):
         surface.blit(self.static, (0, 0))
         art.draw_status(surface, self.mapped, self.powered, self.opened)
         for key, _, (x, y) in CLUE_PROPS:
-            pygame.draw.rect(surface, art.INK, (x - 9, y - 5, 18, 10))
-            pygame.draw.rect(surface, art.TEAL if key in self.evidence else art.AMBER, (x - 8, y - 4, 16, 8), 1)
-            pygame.draw.line(surface, art.WHITE, (x - 4, y), (x + 4, y))
+            art.draw_evidence(surface, key, x, y, key in self.evidence)
         cat = self.companion.image(1)
         surface.blit(cat, cat.get_rect(midbottom=(248, 239)))
         self.avatar.draw(surface)
         if self.dialogue:
             if self.panel == "memory_done":
-                art.draw_memory_replay(surface, min(self.dialogue.index, 2))
+                art.draw_memory_replay(surface, self.dialogue.index, self.time - self.replay_started)
             self.dialogue.draw(surface)
         elif isinstance(self.panel, (ConfirmPanel, CompletePanel)):
             self.panel.draw(surface)
@@ -336,22 +363,23 @@ class FinalChallengeScene(BaseScene):
         elif isinstance(panel, tuple):
             title, lines = EVIDENCE[panel[1]]
             footer = "TAB  NOTES     ESC  CLOSE"
-        elif panel in ("power", "timeline", "choice"):
-            if panel == "power":
-                title = "POWER RECOVERY - REVERSE GEAR"
-                lines = tuple(f"{name}   {choices[self.power[i]]}" for i, (name, choices) in enumerate(POWER_FIELDS))
-            elif panel == "timeline":
-                title = "MEMORY RECOVERY - EVENT ORDER"
-                lines = tuple(f"{i + 1}   {EVENTS[value]}" for i, value in enumerate(self.timeline))
-            else:
-                title = "THE FINAL LOCK - PLAYER CONSENT"
-                lines = ("CONTINUE FOREVER", "ALLOW AN ENDING")
-            for i, line in enumerate(lines):
-                color = art.TEAL if i == self.cursor else art.WHITE
-                draw_text(surface, ("> " if i == self.cursor else "  ") + line, (61, 88 + i * 31), color)
+        elif panel == "power":
+            title = "POWER RECOVERY - RETURN CIRCUIT"
+            art.draw_relay_board(surface, POWER_FIELDS, self.power, self.cursor, self.time)
             lines = ()
-            footer = ("ARROWS  SELECT     E  CONFIRM" if panel == "choice" else
-                      "LEFT/RIGHT SELECT   UP/DOWN CHANGE   E VERIFY")
+            footer = "LEFT/RIGHT NODE   UP/DOWN TURN   E TEST   TAB NOTES"
+        elif panel == "timeline":
+            title = "MEMORY RECOVERY - RECORD STRIP"
+            art.draw_record_strip(surface, EVENTS, self.timeline, self.record_cursor)
+            lines = ()
+            footer = "L/R PICK   E ADD   BACKSPACE UNDO   ENTER TEST"
+        elif panel == "choice":
+            title = "THE FINAL LOCK - PLAYER CONSENT"
+            for i, label in enumerate(("CONTINUE FOREVER", "ALLOW AN ENDING")):
+                color = art.TEAL if i == self.cursor else art.WHITE
+                draw_text(surface, ("> " if i == self.cursor else "  ") + label, (61, 88 + i * 31), color)
+            lines = ()
+            footer = "ARROWS SELECT     E CONFIRM"
         elif panel == "security":
             title = "SECURITY OVERRIDE"
             lines = ("ENTER THE JOINED SIGN-OFF.", self.pin + "_")
@@ -361,7 +389,7 @@ class FinalChallengeScene(BaseScene):
                 "scan": ("MEMORY PROJECTOR", ("A DOOR EVENT WAS ERASED FROM THE TIMELINE.",),
                          "E  APPLY GREY PIXEL     ESC  BACK"),
                 "power_done": (*EVIDENCE["power_word"], "ESC  BACK"),
-                "memory_done": (*EVIDENCE["memory_word"], "ESC  BACK"),
+                "memory_done": (*EVIDENCE["memory_word"], "E  REPLAY RECORDING     ESC  BACK"),
                 "cat_slot": ("CAT-SHAPED GUARDIAN SLOT", ("AUTHORIZATION TOKEN REQUIRED.",),
                              "E  INSERT GOLDEN CAT CORE     ESC  BACK"),
                 "consent": ("HUMAN CONSENT VERIFIED", ("FINAL PROTOCOL AVAILABLE.",), "E  FINISH TRIAL"),
@@ -376,5 +404,5 @@ class FinalChallengeScene(BaseScene):
             y += 10
         if self.response and panel != "notice":
             for i, row in enumerate(wrap_text(self.response, 288)):
-                draw_text(surface, row, (55, 188 + i * 12), art.AMBER)
+                draw_text(surface, row, (55, 199 + i * 11), art.AMBER)
         draw_text(surface, footer, (200, 239), art.TEAL, anchor="midtop")

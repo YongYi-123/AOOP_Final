@@ -1,4 +1,6 @@
 """Pixel art for the Project NEON control chamber."""
+import math
+
 import pygame
 
 from settings import VIEW_H, VIEW_W
@@ -111,7 +113,19 @@ def room_surface():
         pygame.draw.polygon(surface, (111, 132, 135), ((x + 3, 73), (x + 15, 58), (x + 29, 73)))
         pygame.draw.polygon(surface, (142, 154, 137), ((x + 17, 73), (x + 30, 63), (x + 44, 73)))
 
+    # The workroom doubles as a small screening room.
+    for x in (153, 239):
+        surface.fill((45, 38, 66), (x, 47, 8, 39))
+        for offset in (1, 4, 7):
+            surface.fill((120, 80, 119), (x + offset, 48, 1, 35))
     _rug(surface)
+    screen = pygame.Rect(126, 148, 148, 65)
+    surface.fill((86, 54, 77), screen)
+    pygame.draw.rect(surface, (161, 104, 126), screen, 1)
+    for x, y in (screen.topleft, screen.topright, screen.bottomleft, screen.bottomright):
+        pygame.draw.line(surface, (219, 152, 132), (x - 3, y), (x + 3, y))
+    pygame.draw.circle(surface, (133, 87, 113), screen.center, 15, 1)
+    pygame.draw.circle(surface, (133, 87, 113), screen.center, 7, 1)
     _plant(surface, 25, 149, (186, 112, 125))
     _plant(surface, 372, 147, (180, 116, 82))
     _plant(surface, 26, 244, (112, 143, 147))
@@ -138,24 +152,104 @@ def draw_status(surface, mapped, powered, opened):
         surface.fill(TEAL if active else AMBER, (rect.right - 9, rect.top + 4, 5, 2))
 
 
-def draw_memory_replay(surface, beat):
-    """A cold security recording over the room's warm present-day palette."""
-    frame = pygame.Rect(44, 82, 312, 152)
-    surface.fill((26, 37, 52), frame)
+def draw_evidence(surface, key, x, y, collected):
+    shadow = pygame.Rect(x - 10, y - 5, 21, 13)
+    surface.fill(INK, shadow.move(1, 2))
+    color = TEAL if collected else AMBER
+    if key in ("opening", "crowd"):
+        cover = (104, 111, 164) if key == "opening" else (76, 135, 121)
+        surface.fill(cover, shadow)
+        pygame.draw.rect(surface, color, shadow, 1)
+        for dx in (-6, 0, 6):
+            surface.fill(WHITE, (x + dx, y - 1, 2, 4))
+    else:
+        surface.fill((198, 154, 111) if key == "wiring" else (126, 139, 156), shadow)
+        pygame.draw.rect(surface, color, shadow, 1)
+        for dy in (-2, 1, 4):
+            pygame.draw.line(surface, INK, (x - 6, y + dy), (x + 5, y + dy))
+
+
+def draw_relay_board(surface, fields, positions, cursor, time):
+    centers = (88, 200, 312)
+    pygame.draw.line(surface, METAL, (58, 131), (343, 131), 6)
+    pygame.draw.line(surface, (208, 126, 95), (58, 131), (343, 131))
+    for i, (name, options) in enumerate(fields):
+        x = centers[i]
+        selected = i == cursor
+        light = TEAL if selected else EDGE
+        board = pygame.Rect(x - 46, 88, 92, 99)
+        surface.fill((47, 39, 59), board)
+        pygame.draw.rect(surface, light, board, 2 if selected else 1)
+        draw_text(surface, name, (x, 95), WHITE, anchor="midtop")
+        pygame.draw.circle(surface, (74, 57, 73), (x, 132), 20)
+        pygame.draw.circle(surface, light, (x, 132), 20, 1)
+        angle = (positions[i] - 1) * math.pi / 3
+        end = (x + round(14 * math.sin(angle)), 132 - round(14 * math.cos(angle)))
+        pygame.draw.line(surface, WHITE, (x, 132), end, 3)
+        pygame.draw.circle(surface, AMBER if selected and int(time * 3) % 2 else light, (x, 132), 3)
+        draw_text(surface, options[positions[i]], (x, 163), AMBER if selected else WHITE, anchor="midtop")
+
+
+def draw_record_strip(surface, events, placed, selected):
+    for i, name in enumerate(events):
+        x = 68 + i * 66
+        card = pygame.Rect(x - 31, 89, 62, 36)
+        color = TEAL if i == selected else EDGE
+        surface.fill((48, 40, 60) if i not in placed else INK, card)
+        pygame.draw.rect(surface, color, card, 2 if i == selected else 1)
+        draw_text(surface, name, (x, 107), WHITE if i not in placed else EDGE, anchor="center")
+    pygame.draw.line(surface, METAL, (70, 157), (330, 157), 3)
+    for i in range(3):
+        x = 92 + i * 108
+        pygame.draw.circle(surface, AMBER, (x, 157), 8)
+        draw_text(surface, str(i + 1), (x, 157), INK, anchor="center")
+        label = events[placed[i]] if i < len(placed) else "EMPTY SLOT"
+        draw_text(surface, label, (x, 174), TEAL if i < len(placed) else EDGE, anchor="midtop")
+
+
+def draw_memory_replay(surface, beat, elapsed):
+    """Animate the recovered CCTV even while the dialogue waits for input."""
+    frame = pygame.Rect(36, 82, 328, 153)
+    surface.fill((24, 32, 50), frame)
     pygame.draw.rect(surface, (98, 139, 158), frame, 2)
-    now = (("18:42", "TOURNAMENT START"), ("22:07", "LAST MATCH ENDS"),
-           ("22:11", "EXIT SEALED"))[beat]
-    draw_text(surface, "REC   " + now[0], (56, 94), AMBER)
-    draw_text(surface, now[1], (200, 216), WHITE, anchor="midtop")
-    for x in (69, 110, 151):
-        pygame.draw.rect(surface, (57, 76, 100), (x, 129, 30, 59))
-        pygame.draw.rect(surface, TEAL if beat < 2 else (75, 92, 110), (x + 5, 135, 20, 16), 1)
-    door = pygame.Rect(265, 128, 62, 69)
-    pygame.draw.rect(surface, (100, 155, 161), door, 2)
+    timestamp, caption = (("18:42", "TOURNAMENT START"), ("22:07", "LAST MATCH ENDS"),
+                          ("22:11", "EXIT SEALED"))[beat]
+    pygame.draw.circle(surface, (244, 113, 112) if elapsed % 0.9 < 0.65 else EDGE, (49, 98), 2)
+    draw_text(surface, f"REC   {timestamp}", (58, 94), AMBER)
+    draw_text(surface, caption, (200, 218), WHITE, anchor="midtop")
+    surface.fill((37, 48, 66), (45, 193, 309, 15))
+    for i, x in enumerate((68, 110, 152)):
+        lit = beat == 0 or (beat == 1 and elapsed < 0.7 + 0.28 * i)
+        surface.fill((58, 69, 101), (x, 129, 29, 62))
+        surface.fill((22, 30, 47), (x + 5, 135, 19, 19))
+        if lit:
+            color = (TEAL, AMBER, (211, 139, 207))[i]
+            pygame.draw.rect(surface, color, (x + 6, 136, 17, 17), 1)
+            surface.fill(color, (x + 7 + int(elapsed * 18 + i * 3) % 12, 142, 3, 3))
+        surface.fill(METAL, (x + 4, 159, 21, 4))
+    door = pygame.Rect(282, 123, 55, 72)
+    pygame.draw.rect(surface, (104, 149, 165), door, 2)
+    inner = door.inflate(-4, -4)
+    surface.fill((66, 90, 110), inner)
     if beat == 2:
-        surface.fill((72, 87, 110), door.inflate(-4, -4))
-        pygame.draw.line(surface, AMBER, door.midtop, door.midbottom)
-    for i in range((5, 3, 1)[beat]):
-        x = (195 if beat == 0 else 226) + i * 9
-        pygame.draw.circle(surface, (152, 174, 189), (x, 167 + i % 2 * 8), 3)
-        surface.fill((123, 143, 169), (x - 2, 170 + i % 2 * 8, 5, 9))
+        shut = round(inner.height * min(elapsed / 1.35, 1.0))
+        surface.fill((80, 89, 116), (inner.x, inner.y, inner.w, shut))
+        if shut:
+            surface.fill((218, 124, 101), (inner.x, inner.y + shut - 2, inner.w, 2))
+    else:
+        surface.fill(TEAL, (inner.centerx - 5, inner.y + 5, 10, 2))
+    for i in range(4 if beat == 0 else 3 if beat == 1 else 1):
+        progress = max(0, min(1, (elapsed - i * 0.24) / 2.0))
+        start = (186 + i * 18) if beat == 0 else (184 + i * 18) if beat == 1 else 245
+        end = (88 + i * 36) if beat == 0 else 313 if beat == 1 else 271
+        if beat == 1 and progress == 1:
+            continue
+        x = round(start + (end - start) * progress)
+        y = 182 + i % 2 * 9 - (int(elapsed * 9) % 2 if progress < 1 else 0)
+        coat = ((141, 179, 193), (198, 133, 166), (205, 172, 122), (135, 160, 182))[i]
+        surface.fill((220, 198, 181), (x - 2, y - 8, 5, 4))
+        surface.fill(coat, (x - 3, y - 4, 7, 6))
+        surface.fill((19, 27, 43), (x - 3, y + 2, 2, 3))
+        surface.fill((19, 27, 43), (x + 2, y + 2, 2, 3))
+    scan_y = 111 + int(elapsed * 43) % 95
+    pygame.draw.line(surface, (65, 77, 100), (46, scan_y), (354, scan_y))

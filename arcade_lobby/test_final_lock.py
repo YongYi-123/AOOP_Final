@@ -55,7 +55,7 @@ class FinalLockTests(unittest.TestCase):
         visit(room, "power")
         for key in (pygame.K_UP, pygame.K_RIGHT, pygame.K_DOWN, pygame.K_RIGHT, pygame.K_DOWN, pygame.K_e):
             tap(key)
-        self.assertIn("SERVICE CARD", room.response)
+        self.assertIn("MAINTENANCE CARD", room.response)
         self.assertFalse(room.powered)
         tap(pygame.K_ESCAPE)
         for name in ("wiring", "motor", "opening", "crowd"):
@@ -82,12 +82,29 @@ class FinalLockTests(unittest.TestCase):
         self.assertTrue(room.powered)
         self.assertIn("seal", room.evidence)
         visit(room, "memory")
+        tap(pygame.K_RETURN)
+        self.assertIn("THREE DISTINCT", room.response)
+        tap(pygame.K_e)  # Boot.
+        tap(pygame.K_e)  # Already placed: duplicates do not enter the strip.
+        self.assertEqual(len(room.timeline), 1)
+        tap(pygame.K_LEFT)
+        tap(pygame.K_e)  # Put Lockdown second and Anomaly third.
+        tap(pygame.K_LEFT)
+        tap(pygame.K_LEFT)
         tap(pygame.K_e)
+        tap(pygame.K_RETURN)
         self.assertIn("TIMELINE REJECTED", room.response)
-        for key in (pygame.K_UP, pygame.K_UP, pygame.K_RIGHT, pygame.K_UP, pygame.K_RIGHT,
-                    pygame.K_DOWN, pygame.K_e):
-            tap(key)
+        tap(pygame.K_BACKSPACE)
+        tap(pygame.K_BACKSPACE)
+        tap(pygame.K_e)  # Anomaly.
+        tap(pygame.K_RIGHT)
+        tap(pygame.K_RIGHT)
+        tap(pygame.K_e)  # Lockdown.
+        tap(pygame.K_RETURN)
         self.assertTrue(room.recovered)
+        read_dialogue(room)
+        tap(pygame.K_e)  # The projector can replay a recovered memory.
+        self.assertIsNotNone(room.dialogue)
         read_dialogue(room)
         tap(pygame.K_ESCAPE)
 
