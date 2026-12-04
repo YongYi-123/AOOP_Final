@@ -239,7 +239,7 @@ class TrialDef:
 TRIALS = (
     TrialDef("trial_01", 1, "THE GOLDEN AGE", 1, needs_items=((SECRET_ITEM_RETRO_RACER, "REVERSE GEAR (SECRET ITEM 01)"),)),
     TrialDef("trial_02", 2, "THE UNBEATEN RECORD", 2),
-    TrialDef("trial_03", 3, "THE FINAL CHALLENGE", 3,
+    TrialDef("trial_03", 3, "THE FINAL LOCK", 3,
              needs_items=((SECRET_ITEM_DUNGEON, "GREY PIXEL (SECRET ITEM 03)"),)),
 )
 TRIALS_BY_ID = {t.id: t for t in TRIALS}

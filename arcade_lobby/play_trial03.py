@@ -1,4 +1,4 @@
-"""Test Trial 03 through the Legacy Terminal with a disposable profile."""
+"""Open The Final Lock with a disposable profile through the Legacy Terminal."""
 import argparse
 
 from game import Game
@@ -27,11 +27,11 @@ def build_preview(vending=False):
     profile.add_tickets(tickets)
     if vending:
         game.scenes.push(VendingScene(game, game.session.primary), fade=False)
-        return game
-    terminal = LegacyTerminalScene(game, game.session.primary)
-    terminal.index = 2
-    terminal.time = terminal.boot_time
-    game.scenes.push(terminal, fade=False)
+    else:
+        terminal = LegacyTerminalScene(game, game.session.primary)
+        terminal.index = 2
+        terminal.time = terminal.boot_time
+        game.scenes.push(terminal, fade=False)
     return game
 
 

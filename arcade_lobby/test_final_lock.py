@@ -1,0 +1,212 @@
+"""Run the final-night investigation from VEND-O-MATIC to the street and back."""
+import os
+import unittest
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+
+import pygame
+
+import final_challenge_art as art
+from final_challenge_scene import FinalChallengeScene
+from legacy_terminal import LegacyTerminalScene
+from play_trial03 import build_preview
+from player_profile import PlayerProfile
+
+
+class FinalLockTests(unittest.TestCase):
+    def test_vending_to_final_protocol(self):
+        game = build_preview(vending=True)
+        self.addCleanup(game.quit)
+        manager = game.hub.story.manager
+        before = game.profile.tokens, game.profile.tickets
+        def tap(key, count=1):
+            for _ in range(count):
+                game.step([pygame.event.Event(pygame.KEYDOWN, key=key, mod=0),
+                           pygame.event.Event(pygame.KEYUP, key=key)], 1 / 60)
+
+        def wait_for(cls):
+            for _ in range(360):
+                if isinstance(game.scenes.current, cls) and not game.scenes.transitioning:
+                    return game.scenes.current
+                game.step([], 1 / 60)
+            self.fail(f"Did not reach {cls.__name__}")
+
+        def read_dialogue(room):
+            for _ in range(20):
+                if room.dialogue is None:
+                    return
+                tap(pygame.K_e)
+            self.fail("Dialogue did not finish")
+
+        def visit(room, name):
+            spot = next(station for station in room.stations if station.key == name)
+            room.avatar.x, room.avatar.y = spot.zone.center
+            tap(pygame.K_e)
+
+        def walk(key, condition):
+            game.step([pygame.event.Event(pygame.KEYDOWN, key=key, mod=0)], 1 / 60)
+            for _ in range(120):
+                if condition():
+                    break
+                game.step([], 1 / 60)
+            game.step([pygame.event.Event(pygame.KEYUP, key=key)], 1 / 60)
+            self.assertTrue(condition())
+
+        for key in (pygame.K_UP, pygame.K_UP, pygame.K_DOWN, pygame.K_DOWN, pygame.K_LEFT,
+                    pygame.K_RIGHT, pygame.K_LEFT, pygame.K_RIGHT, pygame.K_b, pygame.K_a):
+            tap(key)
+        wait_for(LegacyTerminalScene)
+        tap(pygame.K_e)
+        tap(pygame.K_UP)
+        tap(pygame.K_e)
+        room = wait_for(FinalChallengeScene)
+        read_dialogue(room)
+        self.assertEqual(room.room, "hall")
+        self.assertNotIn("service_door", {station.key for station in room.stations})
+        self.assertNotIn("relay", {station.key for station in room.stations})
+        room.enter_service()
+        self.assertEqual(room.room, "hall")
+        visit(room, "snack")
+        self.assertEqual(room.panel, ("optional", "snack"))
+        self.assertFalse(room.clues)
+        tap(pygame.K_ESCAPE)
+        visit(room, "sync")
+        tap(pygame.K_e)
+        self.assertIn("MISSING FOYER RECORDING", room.message)
+        tap(pygame.K_ESCAPE)
+        for name in ("score", "camera"):
+            visit(room, name)
+            tap(pygame.K_ESCAPE)
+        visit(room, "miao")
+        read_dialogue(room)
+        visit(room, "foyer")
+        self.assertIs(room.film, False)
+        early_frame = pygame.image.tobytes(game.canvas, "RGB")
+        for _ in range(80):
+            game.step([], 1 / 60)
+        self.assertNotEqual(early_frame, pygame.image.tobytes(game.canvas, "RGB"))
+        tap(pygame.K_SPACE)
+        paused_at = room.elapsed
+        for _ in range(30):
+            game.step([], 1 / 60)
+        self.assertEqual(room.elapsed, paused_at)
+        tap(pygame.K_SPACE)
+        game.step([], 1 / 60)
+        self.assertGreater(room.elapsed, paused_at)
+        tap(pygame.K_ESCAPE)
+        read_dialogue(room)
+        visit(room, "sync")
+        tap(pygame.K_e)
+        self.assertIn("BOTH CAMERAS", room.message)
+        tap(pygame.K_RIGHT, 2)
+        tap(pygame.K_UP, 3)
+        tap(pygame.K_e)
+        self.assertIs(room.film, True)
+        for _ in range(round(art.FILM_DURATION * 60) + 5):
+            game.step([], 1 / 60)
+        self.assertIsNone(room.film)
+        self.assertEqual(room.panel, "verdict")
+        tap(pygame.K_e)
+        self.assertIn("WHO ISSUED", room.message)
+        tap(pygame.K_DOWN)
+        tap(pygame.K_RIGHT)
+        tap(pygame.K_UP)
+        tap(pygame.K_e)
+        read_dialogue(room)
+        self.assertIn("deduced", room.progress)
+
+        tap(pygame.K_ESCAPE)
+        tap(pygame.K_RIGHT)
+        tap(pygame.K_e)
+        wait_for(LegacyTerminalScene)
+        tap(pygame.K_e)
+        room = wait_for(FinalChallengeScene)
+        self.assertIn("deduced", room.progress)
+        self.assertIn("service_door", {station.key for station in room.stations})
+        room.avatar.x, room.avatar.y = 353, 142
+        walk(pygame.K_UP, lambda: room.nearby is room.service_door)
+        tap(pygame.K_e)
+        self.assertEqual(room.room, "service")
+        self.assertNotIn("sync", {station.key for station in room.stations})
+        visit(room, "hall_door")
+        self.assertEqual(room.room, "hall")
+        visit(room, "service_door")
+        for name in ("wiring", "motor"):
+            visit(room, name)
+            tap(pygame.K_ESCAPE)
+        visit(room, "relay")
+        tap(pygame.K_e)
+        self.assertIn("HOUSE POWER", room.message)
+        tap(pygame.K_UP)
+        tap(pygame.K_e)
+        self.assertIn("CORE STILL", room.message)
+        tap(pygame.K_RIGHT)
+        tap(pygame.K_UP)
+        tap(pygame.K_e)
+        self.assertIn("TIGHTER", room.message)
+        tap(pygame.K_RIGHT)
+        tap(pygame.K_UP)
+        tap(pygame.K_e)
+        self.assertIn("isolated", room.progress)
+        tap(pygame.K_ESCAPE)
+        visit(room, "lever")
+        tap(pygame.K_e)
+        visit(room, "slot")
+        tap(pygame.K_e)
+        read_dialogue(room)
+        self.assertFalse(room.verified)
+        room.avatar.x, room.avatar.y = 200, 236
+        walk(pygame.K_DOWN, lambda: room.outside)
+        walk(pygame.K_UP, lambda: room.verified)
+        read_dialogue(room)
+        tap(pygame.K_e)
+        read_dialogue(room)
+        self.assertFalse(manager.trial_done("trial_03"))
+        tap(pygame.K_DOWN)
+        tap(pygame.K_e)
+        read_dialogue(room)
+        tap(pygame.K_e)
+        self.assertTrue(manager.trial_done("trial_03"))
+        self.assertTrue(manager.has_memory_fragment("trial_03"))
+        self.assertTrue(manager.finale_unlocked)
+        self.assertEqual((game.profile.tokens, game.profile.tickets), before)
+        self.assertEqual(manager.trial_progress("trial_03"), {})
+        self.assertEqual(PlayerProfile.from_dict(game.profile.to_dict()).story, game.profile.story)
+        tap(pygame.K_e, 2)
+        wait_for(LegacyTerminalScene)
+        tap(pygame.K_e)
+        self.assertFalse(wait_for(FinalChallengeScene).progress)
+
+
+    def test_walk_cannot_cross_furniture_from_either_side(self):
+        game = build_preview()
+        self.addCleanup(game.quit)
+        game.scenes.current.select()
+        for _ in range(60):
+            game.step([], 1 / 60)
+        room = game.scenes.current
+        self.assertIsInstance(room, FinalChallengeScene)
+        room.dialogue = None
+
+        def check(rect, direction, key, start):
+            room.avatar.x, room.avatar.y = start
+            room.avatar.held[:] = [key]
+            for _ in range(60):
+                room.update(1 / 60)
+                self.assertFalse(room.avatar.feet.colliderect(rect))
+            if direction == "up":
+                self.assertAlmostEqual(room.avatar.feet.top, rect.bottom)
+            else:
+                self.assertAlmostEqual(room.avatar.feet.bottom, rect.top)
+            room.avatar.held.clear()
+
+        for desk in (art.HALL_REVIEW, art.HALL_DESK):
+            rect = art.desk_bounds(desk)
+            check(rect, "up", pygame.K_UP, (rect.centerx, rect.bottom + 25))
+            check(rect, "down", pygame.K_DOWN, (rect.centerx, rect.top - 10))
+        room.mark("deduced")
+        room.enter_service()
+        for desk in (art.SERVICE_BENCH, art.SERVICE_RACK, art.SERVICE_CRATE):
+            rect = art.desk_bounds(desk)
+            check(rect, "up", pygame.K_UP, (rect.centerx, rect.bottom + 12))
