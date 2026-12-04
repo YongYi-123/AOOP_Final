@@ -89,6 +89,11 @@ class GreyPixelTests(unittest.TestCase):
         s,d=self.discover();d.walk((23,8))
         s.orb.carried=True;s.orb.room='r24';s.orb.x,s.orb.y=s.player.x,s.player.y
         g=Game(headless=True,campaign='4.5');g.session=s;g.scene=GameScene.PLAY
+        g.visual=[float(s.player.x),float(s.player.y)]
+        g.draw(0)
+        labels=[command[0] for command in g.renderer.ui.commands]
+        self.assertIn('[E] COLLECT',labels)
+        self.assertFalse(any('Drop / G Orb' in label for label in labels))
         with patch.object(g,'save'):
             g.event(pygame.event.Event(pygame.KEYDOWN,key=pygame.K_e))
             self.assertTrue(s.grey_pixel);self.assertTrue(s.orb.carried);self.assertEqual(g.scene,GameScene.DISCOVERY)

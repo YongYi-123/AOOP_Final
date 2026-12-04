@@ -5,6 +5,7 @@ import pygame
 from puzzle_maze.core import Camera
 from puzzle_maze.entrances import draw_entrance
 from puzzle_maze.ui import NativeText
+from puzzle_maze.grey_pixel_scene import draw_pixel
 from puzzle_maze.icons import IconHUD
 from puzzle_maze.room_art import RoomArt
 from puzzle_maze.advanced_puzzles import Brazier,TorchSequence,WeightPlate,LiftablePot,CrystalSwitch,CrystalBarrier,PowderSupply,PotSupply,OrderedSeal,DestructiblePillar,OrderedLayoutSeal,OrbSocket,MysteryScroll
@@ -166,8 +167,10 @@ class Renderer:
                 if not o.visible:continue
                 if o.data.get('grey_pixel'):
                     if not o.state.active:
-                        r.rect(s,(180,185,190),(sx+6,sy+6,5,5))
-                        r.rect(s,(235,235,235),(sx+6,sy+6,2,2))
+                        r.ellipse(s, (20, 27, 36), (sx + 3, sy + 10, 10, 4))
+                        draw_pixel(s, (sx + 8, sy + 7))
+                        glow = (112, 153, 155) if math.sin(self.time * 3) > 0 else (73, 101, 110)
+                        r.line(s, glow, (sx + 4, sy + 12), (sx + 11, sy + 12))
                     continue
                 if o.phase == ChestPhase.SPAWNING:
                     sy += int(o.spawn_time / o.spawn_duration * 10)
@@ -328,17 +331,29 @@ class Renderer:
             particle[0]+=particle[2]*dt;particle[1]+=particle[3]*dt;particle[4]-=dt
             if particle[4]<=0:self.particles.remove(particle)
             else:r.rect(s,particle[5],(int(particle[0])-cx,int(particle[1])-cy,2,2))
+        grey_pixel = session.puzzles.objects.get('grey_pixel')
+        collect_pixel = (
+            grey_pixel is not None and grey_pixel.phase == ChestPhase.AVAILABLE
+            and abs(grey_pixel.x - p.x) + abs(grey_pixel.y - p.y) <= 1
+            and session.inventory.carried is None
+        )
         orb_prompt=False
         if hasattr(session,'orb') and session.orb.room==session.rooms.current:
             orb=session.orb
             ox,oy=(p.x*16+8-cx,p.y*16-3-cy) if orb.carried else (orb.x*16+8-cx,orb.y*16+8-cy)
             r.ellipse(s,(20,27,36),(ox-6,oy+4,13,4));r.circle(s,(107,134,153),(ox,oy),6);r.circle(s,(184,201,209),(ox-2,oy-2),2);r.circle(s,(53,77,95),(ox,oy),6,1)
-            if (orb.carried or abs(orb.x-p.x)+abs(orb.y-p.y)<=1) and session.inventory.carried is None:
+            if (orb.carried or abs(orb.x-p.x)+abs(orb.y-p.y)<=1) and session.inventory.carried is None and not collect_pixel:
                 orb_prompt=True
                 label=f"{controls['interact']} Drop / G Orb / T Recall" if orb.carried else f"{controls['interact']} Lift Orb / T Recall"
                 r.rect(s,INK,(6,145,288,22));self.text(label,10,150,GOLD,max_width=276)
         near=next((o for o in session.puzzles.objects.values() if abs(o.x-p.x)+abs(o.y-p.y)<=1 and isinstance(o,(Switch,Door,SecretPassage,Chest,Reflector,CrackedWall,BombSupply,LiftablePot,Brazier,CrystalSwitch,PotSupply,PowderSupply,MysteryScroll)) and not isinstance(o,(GateControl,CrackedWall)) and not (isinstance(o,Chest) and o.phase!=ChestPhase.AVAILABLE) and not (isinstance(o,(Door,SecretPassage)) and o.state.active)),None)
-        if not orb_prompt and (near or getattr(session.inventory,'carried',None)):
+        if collect_pixel:
+            x = max(4, min(204, grey_pixel.x * 16 - cx - 50))
+            y = max(4, grey_pixel.y * 16 - cy - 18)
+            r.rect(s, INK, (x, y, 112, 15))
+            r.rect(s, (69, 118, 123), (x, y, 112, 15), 1)
+            self.text(f"[{controls['interact']}] COLLECT", x + 5, y + 3, GOLD, max_width=102, small=True)
+        elif not orb_prompt and (near or getattr(session.inventory,'carried',None)):
             carrying=getattr(session.inventory,'carried',None)
             label=f"{controls['interact']} Drop / G Throw" if carrying else f"[{controls['interact']}] Read" if isinstance(near,MysteryScroll) else '[P] Light' if isinstance(near,Brazier) else f"[{controls['attack']}] Crystal" if isinstance(near,CrystalSwitch) else f"[{controls['interact']}] Lift" if isinstance(near,LiftablePot) else '[B] Bomb' if isinstance(near,CrackedWall) else f"[{controls['ability']}] Pulse" if isinstance(near,SecretPassage) else f"[{controls['interact']}] Interact"
             if session.rooms.current=='r28' and isinstance(near,MysteryScroll):

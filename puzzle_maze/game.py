@@ -329,7 +329,8 @@ class Game:
             return
         if self.scene==GameScene.DISCOVERY:
             before=self.grey_reveal.time;done=self.grey_reveal.update(dt)
-            if before<2.2<=self.grey_reveal.time:self.audio.play('solve')
+            if before < self.grey_reveal.recovered_at <= self.grey_reveal.time:
+                self.audio.play('solve')
             if done:self.finish_discovery()
             return
         if self.scene==GameScene.TREASURY:

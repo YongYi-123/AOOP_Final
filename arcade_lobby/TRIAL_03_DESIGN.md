@@ -1,0 +1,15 @@
+# Trial 03 · The Final Lock
+
+Enter Legacy Terminal through the hidden code at VEND-O-MATIC. Trial 03 requires Chapter 03, the Grey Pixel recovered in Puzzle Maze, and the lifetime earnings shown in the terminal. Entry and replay leave the player's wallet and secret items intact.
+
+## Player sequence
+
+1. Investigate the tournament hall. Read the evidence, scan the foyer with Grey Pixel, and synchronize the camera records to reconstruct the lockdown. Identify what triggered it to unlock the service door.
+2. In the service room, read the wiring diagram and motor tag. Isolate the safety circuit, use the manual release, and install the Guardian.
+3. Walk out through the gate and back in to verify the route. Confirm the final protocol to record Trial 03 completion and award its Memory Fragment.
+
+Use **E / Enter** to interact, arrows to change panel selections, **Tab** to review clues, and **Esc** to close a panel. **Space** pauses a recording. Investigation checkpoints are saved to the current profile. A completed trial can be replayed from the beginning.
+
+## Playtest
+
+From the repository root, run `python arcade_lobby/play_trial03.py` to open Legacy Terminal with Trial 03 selected. Add `--vending` to start at VEND-O-MATIC and enter **↑ ↑ ↓ ↓ ← → ← → B A** before selecting Trial 03. Both modes use a disposable profile.

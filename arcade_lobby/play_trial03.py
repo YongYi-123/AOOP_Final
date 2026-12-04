@@ -37,7 +37,7 @@ def build_preview(vending=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--vending", action="store_true", help="start at VEND-O-MATIC")
+    parser.add_argument("--vending", action="store_true", help="start at VEND-O-MATIC and enter the hidden code")
     build_preview(parser.parse_args().vending).run()
 
 

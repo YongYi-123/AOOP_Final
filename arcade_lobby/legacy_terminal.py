@@ -13,7 +13,7 @@ Trials and shows the shared story's real progress and the real wallet of the pla
 Rules live in quests.py (trial_status / exit_status): one trial per chapter, strictly in order, and each asks the
 player to have EARNED Tokens and Tickets in total (settings.SECRET_TRIAL_EARNINGS; lifetime totals, never the wallet). Looking at this screen, or choosing a trial, never takes
 anything from the wallet and never records progress; a completed trial stays open to replay whatever the wallet holds. The escape rooms are registered below:
-each room registers a scene factory in TRIAL_SCENES.
+Each trial registers its escape-room factory in TRIAL_SCENES.
 
 It is a MenuScene, and answers to the player's keys.
 """
