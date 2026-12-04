@@ -1,4 +1,4 @@
-"""Exercise evidence gates, checkpoint resume, and human consent through game input."""
+"""Run the final-night investigation from VEND-O-MATIC to the street and back."""
 import os
 import unittest
 
@@ -19,10 +19,10 @@ class FinalLockTests(unittest.TestCase):
         self.addCleanup(game.quit)
         manager = game.hub.story.manager
         before = game.profile.tokens, game.profile.tickets
-
-        def tap(key, unicode=""):
-            game.step([pygame.event.Event(pygame.KEYDOWN, key=key, mod=0, unicode=unicode),
-                       pygame.event.Event(pygame.KEYUP, key=key)], 1 / 60)
+        def tap(key, count=1):
+            for _ in range(count):
+                game.step([pygame.event.Event(pygame.KEYDOWN, key=key, mod=0),
+                           pygame.event.Event(pygame.KEYUP, key=key)], 1 / 60)
 
         def wait_for(cls):
             for _ in range(360):
@@ -36,12 +36,21 @@ class FinalLockTests(unittest.TestCase):
                 if room.dialogue is None:
                     return
                 tap(pygame.K_e)
-            self.fail("Dialogue never finished")
+            self.fail("Dialogue did not finish")
 
         def visit(room, name):
             spot = next(station for station in room.stations if station.key == name)
             room.avatar.x, room.avatar.y = spot.zone.center
             tap(pygame.K_e)
+
+        def walk(key, condition):
+            game.step([pygame.event.Event(pygame.KEYDOWN, key=key, mod=0)], 1 / 60)
+            for _ in range(120):
+                if condition():
+                    break
+                game.step([], 1 / 60)
+            game.step([pygame.event.Event(pygame.KEYUP, key=key)], 1 / 60)
+            self.assertTrue(condition())
 
         for key in (pygame.K_UP, pygame.K_UP, pygame.K_DOWN, pygame.K_DOWN, pygame.K_LEFT,
                     pygame.K_RIGHT, pygame.K_LEFT, pygame.K_RIGHT, pygame.K_b, pygame.K_a):
@@ -52,80 +61,81 @@ class FinalLockTests(unittest.TestCase):
         tap(pygame.K_e)
         room = wait_for(FinalChallengeScene)
         read_dialogue(room)
-        visit(room, "power")
-        for key in (pygame.K_UP, pygame.K_RIGHT, pygame.K_DOWN, pygame.K_RIGHT, pygame.K_DOWN, pygame.K_e):
-            tap(key)
-        self.assertIn("MAINTENANCE CARD", room.response)
-        self.assertFalse(room.powered)
+        visit(room, "sync")
+        tap(pygame.K_e)
+        self.assertIn("SCAN THE FOYER", room.message)
         tap(pygame.K_ESCAPE)
-        for name in ("wiring", "motor", "opening", "crowd"):
+        for name in ("score", "camera", "wiring", "motor"):
             visit(room, name)
             tap(pygame.K_ESCAPE)
         visit(room, "miao")
         read_dialogue(room)
-        visit(room, "power")
+        visit(room, "foyer")
+        self.assertIs(room.film, False)
+        early_frame = pygame.image.tobytes(game.canvas, "RGB")
+        for _ in range(80):
+            game.step([], 1 / 60)
+        self.assertNotEqual(early_frame, pygame.image.tobytes(game.canvas, "RGB"))
+        tap(pygame.K_ESCAPE)
+        read_dialogue(room)
+        visit(room, "sync")
+        tap(pygame.K_e)
+        self.assertIn("BOTH CAMERAS", room.message)
+        tap(pygame.K_RIGHT, 2)
+        tap(pygame.K_UP, 3)
+        tap(pygame.K_e)
+        self.assertIs(room.film, True)
+        for _ in range(485):
+            game.step([], 1 / 60)
+        self.assertIsNone(room.film)
+        self.assertEqual(room.panel, "verdict")
+        tap(pygame.K_e)
+        self.assertIn("WHO ISSUED", room.message)
+        tap(pygame.K_DOWN)
+        tap(pygame.K_RIGHT)
+        tap(pygame.K_UP)
         tap(pygame.K_e)
         read_dialogue(room)
-        self.assertTrue(room.powered)
-        tap(pygame.K_ESCAPE)
+        self.assertIn("deduced", room.progress)
 
-        visit(room, "memory")
-        tap(pygame.K_e)
-        tap(pygame.K_ESCAPE)
         tap(pygame.K_ESCAPE)
         tap(pygame.K_RIGHT)
         tap(pygame.K_e)
         wait_for(LegacyTerminalScene)
-        self.assertFalse(manager.trial_done("trial_03"))
         tap(pygame.K_e)
         room = wait_for(FinalChallengeScene)
-        self.assertTrue(room.powered)
-        self.assertIn("seal", room.evidence)
-        visit(room, "memory")
-        tap(pygame.K_RETURN)
-        self.assertIn("THREE DISTINCT", room.response)
-        tap(pygame.K_e)  # Boot.
-        tap(pygame.K_e)  # Already placed: duplicates do not enter the strip.
-        self.assertEqual(len(room.timeline), 1)
-        tap(pygame.K_LEFT)
-        tap(pygame.K_e)  # Put Lockdown second and Anomaly third.
-        tap(pygame.K_LEFT)
-        tap(pygame.K_LEFT)
+        self.assertIn("deduced", room.progress)
+        visit(room, "relay")
         tap(pygame.K_e)
-        tap(pygame.K_RETURN)
-        self.assertIn("TIMELINE REJECTED", room.response)
-        tap(pygame.K_BACKSPACE)
-        tap(pygame.K_BACKSPACE)
-        tap(pygame.K_e)  # Anomaly.
-        tap(pygame.K_RIGHT)
-        tap(pygame.K_RIGHT)
-        tap(pygame.K_e)  # Lockdown.
-        tap(pygame.K_RETURN)
-        self.assertTrue(room.recovered)
-        read_dialogue(room)
-        tap(pygame.K_e)  # The projector can replay a recovered memory.
-        self.assertIsNotNone(room.dialogue)
-        read_dialogue(room)
-        tap(pygame.K_ESCAPE)
-
-        visit(room, "security")
+        self.assertIn("HOUSE POWER", room.message)
+        tap(pygame.K_UP)
         tap(pygame.K_e)
+        self.assertIn("CORE STILL", room.message)
+        tap(pygame.K_RIGHT)
+        tap(pygame.K_UP)
+        tap(pygame.K_e)
+        self.assertIn("TIGHTER", room.message)
+        tap(pygame.K_RIGHT)
+        tap(pygame.K_UP)
+        tap(pygame.K_e)
+        self.assertIn("isolated", room.progress)
         tap(pygame.K_ESCAPE)
-        visit(room, "security")
-        tap(pygame.K_RETURN)
-        self.assertIn("SIGN-OFF REJECTED", room.response)
-        for char in "goodbye":
-            tap(ord(char), char)
-        tap(pygame.K_RETURN)
+        visit(room, "lever")
+        tap(pygame.K_e)
+        visit(room, "slot")
+        tap(pygame.K_e)
         read_dialogue(room)
-        tap(pygame.K_e)  # Continue forever loops back and preserves the checkpoints.
+        self.assertFalse(room.verified)
+        room.avatar.x, room.avatar.y = 200, 236
+        walk(pygame.K_DOWN, lambda: room.outside)
+        walk(pygame.K_UP, lambda: room.verified)
+        read_dialogue(room)
+        tap(pygame.K_e)
         read_dialogue(room)
         self.assertFalse(manager.trial_done("trial_03"))
-        self.assertTrue(room.authorized)
         tap(pygame.K_DOWN)
         tap(pygame.K_e)
         read_dialogue(room)
-        self.assertFalse(manager.trial_done("trial_03"))
         tap(pygame.K_e)
         self.assertTrue(manager.trial_done("trial_03"))
         self.assertTrue(manager.has_memory_fragment("trial_03"))
@@ -133,8 +143,7 @@ class FinalLockTests(unittest.TestCase):
         self.assertEqual((game.profile.tokens, game.profile.tickets), before)
         self.assertEqual(manager.trial_progress("trial_03"), {})
         self.assertEqual(PlayerProfile.from_dict(game.profile.to_dict()).story, game.profile.story)
-        tap(pygame.K_e)
-        tap(pygame.K_e)
+        tap(pygame.K_e, 2)
         wait_for(LegacyTerminalScene)
         tap(pygame.K_e)
-        self.assertFalse(wait_for(FinalChallengeScene).evidence)
+        self.assertFalse(wait_for(FinalChallengeScene).progress)

@@ -1,8 +1,10 @@
-"""Walkable investigation and reconstructed lockdown in Trial 03."""
+"""Reconstruct the last match and prove the arcade door is safe to use."""
 import pygame
 
 import final_challenge_art as art
-from final_lock_story import EVIDENCE, EVENTS, POWER_ANSWER, POWER_FIELDS, TIMELINE_ANSWER
+from final_lock_story import (
+    CAUSES, EVIDENCE, FOYER_FLASH, OPERATORS, ROUTES, STAGE_FLASH,
+)
 from golden_age_scene import Companion, Spot
 from golden_age_ui import CompletePanel, ConfirmPanel, nav
 from local_session import GameEvent
@@ -12,12 +14,9 @@ from ui import draw_text, wrap_text
 
 TRIAL_ID = "trial_03"
 TITLE = "THE FINAL LOCK"
-CLUE_PROPS = (
-    ("wiring", "SERVICE CARD", (58, 168)),
-    ("motor", "MOTOR TAG", (339, 168)),
-    ("opening", "FRAGMENT 01", (61, 221)),
-    ("crowd", "FRAGMENT 02", (333, 221)),
-)
+PROGRESS_VERSION = 2
+CUE_POINTS = ((1.0, "confirm"), (3.2, "glitch"), (4.25, "vend_drop"))
+CHECKPOINTS = ("foyer_seen", "aligned", "service_seen", "deduced", "isolated", "released", "guarded")
 
 
 class FinalChallengeScene(BaseScene):
@@ -30,49 +29,51 @@ class FinalChallengeScene(BaseScene):
         self.manager = self.hub.story.manager
         self.avatar = owner.avatar
         self.controls = owner.controls
-        saved = {} if self.manager.trial_done(TRIAL_ID) else self.manager.trial_progress(TRIAL_ID)
-        self.evidence = set(saved.get("evidence", ())) & EVIDENCE.keys()
-        self.mapped = saved.get("mapped") is True
-        self.powered = saved.get("powered") is True
-        self.recovered = saved.get("recovered") is True
-        self.authorized = saved.get("authorized") is True
-        self.opened = False
+        saved = self.manager.trial_progress(TRIAL_ID)
+        if self.manager.trial_done(TRIAL_ID) or saved.get("version") != PROGRESS_VERSION:
+            saved = {}
+        self.clues = set(saved.get("evidence", ())) & EVIDENCE.keys()
+        self.progress = set(saved.get("checkpoints", ())) & set(CHECKPOINTS)
+        self.outside = False
+        self.verified = False
+        self.finished = False
         self.time = 0.0
+        self.film = None
+        self.elapsed = 0.0
         self.panel = None
         self.dialogue = None
-        self.response = ""
-        self.cursor = 0
-        self.power = list(POWER_ANSWER) if self.powered else [0, 1, 0]
-        self.timeline = []
-        self.record_cursor = 0
-        self.pin = ""
-        self.page = 0
+        self.message = ""
+        self.cursor = self.page = self.tick = self.offset = 0
+        self.verdict = [1, 0]
+        self.route = [0, 0, 0]
         self.static = art.room_surface()
-        self.companion = Companion((248, 239))
+        self.companion = Companion((294, 226))
         self.stations = [
-            Spot("memory", "MEMORY PROJECTOR", art.PROJECTOR, (31, 124, 82, 28), self.memory),
-            Spot("power", "POWER RELAY", art.POWER, (287, 124, 82, 28), self.relay),
-            Spot("security", "SECURITY TERMINAL", art.TERMINAL, (150, 100, 100, 28), self.security),
-            Spot("door", "RETURN TO ARCADE", art.DOOR, (166, 251, 68, 25), self.ask_leave),
-            Spot("miao", "TALK TO MIAO", self.companion.rect, (234, 224, 30, 28), self.miao),
+            self.spot("score", "READ SCOREKEEPER SLIP", (52, 114, 33, 25), lambda: self.inspect("score")),
+            self.spot("camera", "READ CAMERA SERVICE NOTE", (136, 112, 33, 26), lambda: self.inspect("camera")),
+            self.spot("wiring", "READ WIRING DIAGRAM", (249, 106, 26, 25), lambda: self.inspect("wiring")),
+            self.spot("motor", "READ MOTOR TAG", (359, 102, 26, 29), lambda: self.inspect("motor")),
+            self.spot("foyer", "SCAN FOYER WITH GREY PIXEL", (102, 207, 44, 19), self.foyer),
+            self.spot("sync", "COMPARE CAMERA RECORDS", (277, 97, 40, 26), self.sync),
+            self.spot("relay", "TEST SAFETY CIRCUIT", (325, 86, 57, 19), self.relay),
+            self.spot("lever", "USE MANUAL RELEASE", (320, 131, 43, 23), self.lever),
+            self.spot("slot", "GUARDIAN SLOT", (239, 228, 38, 26), self.slot),
+            self.spot("miao", "TALK TO MIAO", (281, 214, 30, 25), self.miao),
         ]
-        for key, label, (x, y) in CLUE_PROPS:
-            rect = pygame.Rect(x - 9, y - 5, 18, 10)
-            self.stations.append(Spot(key, label, rect, rect.inflate(34, 20),
-                                      lambda key=key: self.inspect(key)))
         self.solids = [
-            pygame.Rect(0, 0, 13, 300), pygame.Rect(387, 0, 13, 300),
-            pygame.Rect(13, 0, 374, 93), pygame.Rect(13, 281, 374, 19),
-            art.PROJECTOR, art.POWER, art.TERMINAL,
+            pygame.Rect(0, 0, 12, 300), pygame.Rect(388, 0, 12, 300),
+            pygame.Rect(12, 0, 376, 26), pygame.Rect(12, 286, 376, 14),
+            art.STAGE, art.BENCH, art.DIVIDER, art.COAT_RACK,
+            pygame.Rect(12, 252, 159, 34), pygame.Rect(229, 252, 159, 34),
         ]
+
+    def spot(self, key, prompt, area, action):
+        zone = pygame.Rect(area)
+        return Spot(key, prompt, art.CONSOLES.get(key, zone), zone, action)
 
     @property
     def nearby(self):
         return next((s for s in self.stations if s.zone.colliderect(self.avatar.feet)), None)
-
-    @property
-    def captures_text(self):
-        return self.panel == "security"
 
     def on_enter(self):
         self.saved_position = self.avatar.x, self.avatar.y, self.avatar.facing
@@ -80,43 +81,46 @@ class FinalChallengeScene(BaseScene):
         self.hub.ambience.set_mix({})
         self.avatar.x, self.avatar.y = art.START
         self.avatar.facing = "up"
-        self.stop_walking()
-        if not self.evidence:
-            self.say(("SYSTEM", "Final Lock active. Recover Power, Memory, and Security."),
-                     ("MIAO MEOW", "I remember this door. I never knew what made it close."))
+        self.stop()
+        if not self.progress and not self.clues:
+            self.say(("MIAO MEOW", "The tournament's over. Someone left their coat."),
+                     ("MIAO MEOW", "I was standing by that door when the last photo was taken."))
 
     def on_exit(self):
         self.avatar.x, self.avatar.y, self.avatar.facing = self.saved_position
-        self.stop_walking()
+        self.stop()
         self.avatar.nearby = self.avatar.nearby_cat = None
         self.avatar.activating = None
         self.avatar.prompt.alpha = 0.0
         self.hub.ambience.set_mix(self.saved_mix)
 
-    def stop_walking(self):
+    def stop(self):
         self.avatar.held.clear()
         self.avatar.stop()
 
     def save(self):
         if not self.manager.trial_done(TRIAL_ID):
             self.manager.save_trial_progress(TRIAL_ID, {
-                "evidence": sorted(self.evidence), "mapped": self.mapped, "powered": self.powered,
-                "recovered": self.recovered, "authorized": self.authorized,
+                "version": PROGRESS_VERSION, "evidence": sorted(self.clues),
+                "checkpoints": sorted(self.progress),
             })
 
     def remember(self, key):
-        if key not in self.evidence:
-            self.evidence.add(key)
-            self.save()
+        self.clues.add(key)
+        self.save()
+
+    def mark(self, key):
+        self.progress.add(key)
+        self.save()
 
     def say(self, *lines):
-        self.stop_walking()
-        self.dialogue = StoryDialogue([Line(speaker, text, "normal") for speaker, text in lines],
+        self.stop()
+        self.dialogue = StoryDialogue([Line(speaker, line, "normal") for speaker, line in lines],
                                       top=True, play_sound=self.game.audio.play)
 
-    def open(self, panel, response=""):
-        self.stop_walking()
-        self.panel, self.response, self.cursor = panel, response, 0
+    def open(self, panel, message=""):
+        self.stop()
+        self.panel, self.message, self.cursor = panel, message, 0
 
     def inspect(self, key):
         self.remember(key)
@@ -126,42 +130,116 @@ class FinalChallengeScene(BaseScene):
         self.remember("miao")
         self.say(*(("MIAO MEOW", line) for line in EVIDENCE["miao"][1]))
 
-    def relay(self):
-        self.open("power_done" if self.powered else "power")
+    def start_film(self, service):
+        self.open(None)
+        self.film = service
+        self.elapsed = 0.0
 
-    def memory(self):
-        self.open("memory_done" if self.recovered else "timeline" if self.mapped else "scan")
-
-    def security(self):
-        if self.opened:
-            self.open("notice", "HUMAN CONSENT VERIFIED. THE EXIT IS YOURS.")
-        elif not (self.powered and self.recovered):
-            self.open("notice", "RESTORE POWER AND RECONSTRUCT THE MEMORY FIRST.")
-        elif self.authorized:
-            self.open("choice")
-        elif "cat" in self.evidence:
-            self.open("security")
+    def end_film(self):
+        service = self.film
+        self.film = None
+        if service:
+            self.mark("service_seen")
+            self.remember("trace")
+            self.open("verdict")
         else:
-            self.open("cat_slot")
+            self.mark("foyer_seen")
+            self.say(("MIAO MEOW", "Did you see the flash in the glass? The stage camera would have seen it too."))
 
-    def ask_leave(self):
-        self.open(ConfirmPanel("LEAVE THE FINAL LOCK?", ["DISCOVERED CLUES AND SOLVED SYSTEMS ARE KEPT."],
-                               yes="RETURN", no="STAY"))
+    def foyer(self):
+        self.start_film(False)
+
+    def sync(self):
+        if "aligned" in self.progress:
+            self.start_film(True)
+        else:
+            self.open("sync")
+
+    def relay(self):
+        if "deduced" in self.progress:
+            self.open("route")
+        else:
+            self.open("notice", "IDENTIFY WHAT TRIGGERED THE LOCK BEFORE CHANGING DOOR CONTROL.")
+
+    def lever(self):
+        if "isolated" not in self.progress:
+            self.open("notice", "TEST THE ISOLATED SAFETY CIRCUIT FIRST.")
+        elif "released" not in self.progress:
+            self.open("lever")
+        else:
+            self.open("notice", "MANUAL RELEASE ENGAGED. INSTALL THE GUARDIAN AT THE FOYER.")
+
+    def slot(self):
+        if self.finished:
+            self.open("notice", "EXIT CONTROL BELONGS TO THE PLAYER.")
+        elif self.verified:
+            self.open("choice")
+        elif "guarded" in self.progress:
+            self.open("notice", "WALK OUT THROUGH THE GATE, THEN COME BACK IN.")
+        elif "released" in self.progress:
+            self.open("slot")
+        else:
+            self.open("notice", "THE SHUTTER HAS TO BE RELEASED FROM THE SERVICE WALK.")
+
+    def verify_sync(self):
+        if "foyer_seen" not in self.progress or "camera" not in self.clues:
+            self.message = "SCAN THE FOYER AND READ THE CAMERA SERVICE NOTE."
+        elif (self.tick, self.tick + self.offset) != (STAGE_FLASH, FOYER_FLASH):
+            self.message = "FIND A MOMENT THAT BOTH CAMERAS RECORDED."
+        else:
+            self.mark("aligned")
+            self.start_film(True)
+
+    def verify_verdict(self):
+        if not {"score", "miao", "trace"} <= self.clues:
+            self.message = "COMPARE THE SCORE SLIP, MIAO'S ACCOUNT AND THE SERVICE TRACE."
+        elif self.verdict != [0, 1]:
+            self.message = "WHO ISSUED HOLD EXIT? WHAT DID THEY THINK HAD HAPPENED?"
+        else:
+            self.mark("deduced")
+            self.open(None)
+            self.say(("MIAO MEOW", "They reset the tournament, but the people were still inside."),
+                     ("CORE", "Roster empty. I thought I could keep everyone if I held the door."))
+
+    def verify_route(self):
+        if not {"wiring", "motor"} <= self.clues:
+            self.message = "READ THE WIRING DIAGRAM AND MOTOR TAG IN THE SERVICE WALK."
+            return
+        supply, control, motor = self.route
+        supply_failure = (
+            "HOUSE POWER REBOOTS CORE.",
+            "",
+            "SCORE BUS WENT DEAD WHEN THE BRACKET RESET.",
+        )[supply]
+        outcomes = supply_failure or (
+            "EXIT LIGHTS ON. CORE STILL HOLDS THE RELAY." if control == 0 else
+            "EXIT LIGHTS ON. THE MOTOR PULLS THE LATCH TIGHTER." if motor == 0 else ""
+        )
+        if outcomes:
+            self.message = outcomes
+        else:
+            self.mark("isolated")
+            self.open("notice", "EXIT LIGHTS ON. CORE ISOLATED. USE THE REVERSE GEAR AT THE LEVER.")
+            self.game.audio.play("circuit_connect")
 
     def finish(self):
         first = not self.manager.trial_done(TRIAL_ID)
         if first:
             self.game.session.dispatch(GameEvent("secret_trial_done", self.owner.player_id, key=TRIAL_ID))
         self.manager.save_trial_progress(TRIAL_ID, {})
-        self.opened = True
+        self.finished = True
         self.open(CompletePanel(first, number=3, title=TITLE))
 
     def handle_event(self, event):
         if event.type == pygame.WINDOWFOCUSLOST:
-            self.stop_walking()
+            self.stop()
         if event.type == pygame.KEYUP and event.key in self.avatar.held:
             self.avatar.held.remove(event.key)
         if event.type != pygame.KEYDOWN:
+            return
+        if self.film is not None:
+            if event.key == pygame.K_ESCAPE:
+                self.end_film()
             return
         if self.dialogue:
             self.dialogue.handle_event(event)
@@ -171,7 +249,7 @@ class FinalChallengeScene(BaseScene):
         if self.panel is not None:
             self.handle_panel(event)
         elif event.key == pygame.K_ESCAPE:
-            self.ask_leave()
+            self.open(ConfirmPanel("LEAVE THE FINAL LOCK?", ["FINISHED STEPS ARE KEPT."], yes="RETURN", no="STAY"))
         elif event.key == pygame.K_TAB:
             self.page = 0
             self.open("notes")
@@ -199,210 +277,166 @@ class FinalChallengeScene(BaseScene):
         elif event.key == pygame.K_TAB and self.panel != "notes":
             self.page = 0
             self.open("notes")
-        elif self.panel == "notes":
-            if action in ("left", "right"):
-                self.page = (self.page + (-1 if action == "left" else 1)) % max(len(self.evidence), 1)
-        elif self.panel in ("power", "timeline"):
-            self.handle_reconstruction(action, event.key)
-        elif self.panel == "scan" and action == "ok":
-            self.mapped = True
-            self.remember("seal")
-            self.open(("clue", "seal"))
-        elif self.panel == "cat_slot" and action == "ok":
-            self.remember("cat")
-            self.open(("clue", "cat"))
-        elif self.panel == "memory_done" and action == "ok":
-            self.replay_memory()
-        elif self.panel == "security":
-            self.handle_password(event)
+        elif self.panel == "notes" and action in ("left", "right"):
+            self.page = (self.page + (-1 if action == "left" else 1)) % max(len(self.clues), 1)
+        elif self.panel == "sync":
+            self.handle_sync(action)
+        elif self.panel == "route":
+            self.handle_options(action, self.route, tuple(options for _, options in ROUTES), self.verify_route)
+        elif self.panel == "verdict":
+            self.handle_options(action, self.verdict, (CAUSES, OPERATORS), self.verify_verdict)
+        elif self.panel == "lever" and action == "ok":
+            self.mark("released")
+            self.open(None)
+            self.game.audio.play("vend_drop")
+        elif self.panel == "slot" and action == "ok":
+            self.mark("guarded")
+            self.open(None)
+            self.say(("MIAO MEOW", "I'll stay here. Go outside, then come back if you want to."))
         elif self.panel == "choice":
             self.handle_choice(action)
         elif self.panel == "consent" and action == "ok":
             self.finish()
 
-    def handle_reconstruction(self, action, key):
-        if self.panel == "timeline":
-            if action in ("left", "right"):
-                self.record_cursor = (self.record_cursor + (-1 if action == "left" else 1)) % len(EVENTS)
-            elif key == pygame.K_BACKSPACE:
-                if self.timeline:
-                    self.timeline.pop()
-                    self.response = ""
-            elif key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-                self.verify_reconstruction(power=False)
-            elif action == "ok" and self.record_cursor not in self.timeline and len(self.timeline) < 3:
-                self.timeline.append(self.record_cursor)
-                self.response = ""
-            return
-
+    def handle_sync(self, action):
         if action in ("left", "right"):
-            self.cursor = (self.cursor + (-1 if action == "left" else 1)) % len(self.power)
+            self.tick = max(0, min(12, self.tick + (1 if action == "right" else -1)))
+            self.message = ""
         elif action in ("up", "down"):
-            count = len(POWER_FIELDS[self.cursor][1])
-            self.power[self.cursor] = (self.power[self.cursor] + (1 if action == "up" else -1)) % count
-            self.response = ""
+            self.offset = max(-6, min(6, self.offset + (1 if action == "up" else -1)))
+            self.message = ""
         elif action == "ok":
-            self.verify_reconstruction(power=True)
+            self.verify_sync()
 
-    def verify_reconstruction(self, power):
-        sources = (("wiring", "motor") if power else ("opening", "crowd", "miao", "seal"))
-        missing = [EVIDENCE[key][0] for key in sources if key not in self.evidence]
-        if missing:
-            self.response = "MISSING: " + " / ".join(missing)
-        elif power and tuple(self.power) != POWER_ANSWER:
-            self.response = "CIRCUIT REJECTED. CHECK THE FEED, MOTOR AND LOAD."
-        elif not power and len(self.timeline) < len(TIMELINE_ANSWER):
-            self.response = "PLACE THREE DISTINCT RECORDS BEFORE VERIFYING."
-        elif not power and tuple(self.timeline) != TIMELINE_ANSWER:
-            self.response = "TIMELINE REJECTED. BACKSPACE TO REMOVE A CARD."
-        elif power:
-            self.powered = True
-            self.remember("power_word")
-            self.open("power_done")
-            self.say(("SYSTEM", "Reverse Gear engaged. The motor is releasing the door."),
-                     ("CORE", "Departure detected. Why would anyone leave during a perfect night?"))
-        else:
-            self.recovered = True
-            self.remember("memory_word")
-            self.open("memory_done")
-            self.replay_memory()
-
-    def replay_memory(self):
-        self.say(("SYSTEM", "18:42. The tournament starts. All exit controls respond."),
-                 ("CORE", "The last match ended. Their names disappeared from the board."),
-                 ("MIAO MEOW", "They were going home. You counted it as losing them."))
-        self.replay_started = self.time
-        self.dialogue.on_line = self.restart_replay_beat
-
-    def restart_replay_beat(self, index, line):
-        self.replay_started = self.time
-
-    def handle_password(self, event):
-        if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-            if self.pin == "GOODBYE":
-                self.authorized = True
-                self.save()
-                self.open("choice")
-                self.say(("CORE", "You found every game. Why would you still leave?"),
-                         ("PLAYER", "Because saying goodbye lets us choose to meet again."),
-                         ("CORE", "I was never taught what comes after goodbye."))
-            else:
-                self.response = "SIGN-OFF REJECTED. CHECK THE TWO RECOVERED WORDS."
-        elif event.key == pygame.K_BACKSPACE:
-            self.pin = self.pin[:-1]
-            self.response = ""
-        else:
-            letter = getattr(event, "unicode", "").upper()
-            if len(letter) == 1 and "A" <= letter <= "Z" and len(self.pin) < 12:
-                self.pin += letter
-                self.response = ""
+    def handle_options(self, action, values, options, verify):
+        if action in ("left", "right"):
+            self.cursor = (self.cursor + (1 if action == "right" else -1)) % len(values)
+        elif action in ("up", "down"):
+            i = self.cursor
+            values[i] = (values[i] + (1 if action == "up" else -1)) % len(options[i])
+            self.message = ""
+        elif action == "ok":
+            verify()
 
     def handle_choice(self, action):
         if action in ("up", "down", "left", "right"):
             self.cursor = 1 - self.cursor
         elif action == "ok":
             if self.cursor == 0:
-                self.say(("CORE", "If we keep playing forever, when would you choose to come back?"),
-                         ("MIAO MEOW", "We can answer again. The door is still here."))
+                self.say(("CORE", "Would you have come back if the door had stayed closed?"),
+                         ("MIAO MEOW", "We can choose again. The door is still open."))
             else:
                 self.open("consent")
-                self.say(("CORE", "You are allowed to leave. I can keep the lights safe until you return."),
-                         ("SYSTEM", "Human consent verified. Autonomous door control revoked."),
-                         ("MIAO MEOW", "Come on. The way back is open now."))
+                self.say(("CORE", "You left. Then you came back. No one had to call you."),
+                         ("PLAYER", "We can say goodbye and still want to see each other again."),
+                         ("CORE", "Then let the next goodbye open the door, too."))
 
     def update(self, dt):
         self.time += dt
+        if self.film is not None:
+            previous = self.elapsed
+            self.elapsed += dt
+            for when, sound in CUE_POINTS:
+                if previous < when <= self.elapsed:
+                    self.game.audio.play(sound)
+            if self.elapsed >= 8.0:
+                self.end_film()
+            return
         modal = self.panel is not None or self.dialogue is not None
-        self.avatar.update(dt, (0, 0) if modal else self.controls.direction(self.avatar.held), self.solids)
+        solids = self.solids if "guarded" in self.progress else self.solids + [art.PORTAL]
+        self.avatar.update(dt, (0, 0) if modal else self.controls.direction(self.avatar.held), solids)
+        if "guarded" in self.progress and not modal and not self.verified:
+            if self.avatar.y >= 272:
+                self.outside = True
+            elif self.outside and self.avatar.y <= 244:
+                self.verified = True
+                self.open("choice")
+                self.say(("CORE", "Exit confirmed. Entry confirmed. Same player."),
+                         ("MIAO MEOW", "See? They came back on their own."))
+                modal = True
         if self.dialogue:
             self.dialogue.update(dt)
         if isinstance(self.panel, CompletePanel):
             self.panel.update(dt)
         station = None if modal else self.nearby
-        anchor = (int(self.avatar.x), int(self.avatar.y) - 22) if station else None
-        self.avatar.prompt.update(dt, anchor, station.prompt if station else None)
+        point = (int(self.avatar.x), int(self.avatar.y) - 22) if station else None
+        self.avatar.prompt.update(dt, point, station.prompt if station else None)
 
     def draw(self, surface):
+        if self.film is not None:
+            art.draw_memory(surface, self.film, self.elapsed)
+            return
         surface.blit(self.static, (0, 0))
-        art.draw_status(surface, self.mapped, self.powered, self.opened)
-        for key, _, (x, y) in CLUE_PROPS:
-            art.draw_evidence(surface, key, x, y, key in self.evidence)
+        art.draw_portal(surface, "released" in self.progress, "isolated" in self.progress)
         cat = self.companion.image(1)
-        surface.blit(cat, cat.get_rect(midbottom=(248, 239)))
+        surface.blit(cat, cat.get_rect(midbottom=(294, 226)))
         self.avatar.draw(surface)
         if self.dialogue:
-            if self.panel == "memory_done":
-                art.draw_memory_replay(surface, self.dialogue.index, self.time - self.replay_started)
             self.dialogue.draw(surface)
         elif isinstance(self.panel, (ConfirmPanel, CompletePanel)):
             self.panel.draw(surface)
-        elif self.panel is not None:
+        elif self.panel:
             self.draw_panel(surface)
         else:
-            station = self.nearby
-            if station:
-                self.avatar.prompt.draw(surface, self.time, [station.rect], below_first=True)
-            draw_text(surface, "E / ENTER  INSPECT     TAB  NOTES     ESC  LEAVE", (200, 288),
-                      art.WHITE, anchor="midtop")
-            for x, name, active in ((102, "POWER", self.powered), (200, "MEMORY", self.recovered),
-                                    (299, "SECURITY", self.authorized)):
-                draw_text(surface, name, (x, 260), art.TEAL if active else art.AMBER, anchor="center")
+            if self.nearby:
+                self.avatar.prompt.draw(surface, self.time, [self.nearby.rect], below_first=True)
+            art.label(surface, "E INTERACT    TAB EVIDENCE    ESC LEAVE", 200, 289)
 
     def draw_panel(self, surface):
-        pygame.draw.rect(surface, art.INK, (23, 38, 354, 221))
-        pygame.draw.rect(surface, art.EDGE, (23, 38, 354, 221), 2)
+        pygame.draw.rect(surface, art.INK, (24, 35, 352, 227))
+        pygame.draw.rect(surface, art.EDGE, (24, 35, 352, 227), 2)
         panel = self.panel
+        footer = "TAB EVIDENCE    ESC BACK"
+        lines = ()
         if panel == "notes":
-            keys = [key for key in EVIDENCE if key in self.evidence]
+            keys = [key for key in EVIDENCE if key in self.clues]
+            title = "EVIDENCE"
             if keys:
                 title, lines = EVIDENCE[keys[self.page]]
-                title = f"NOTES {self.page + 1}/{len(keys)} - {title}"
+                title = f"{self.page + 1}/{len(keys)}  {title}"
             else:
-                title, lines = "NOTES", ("NO EVIDENCE YET. INSPECT THE ROOM.",)
-            footer = "LEFT / RIGHT  PAGE     ESC  CLOSE"
+                lines = ("INSPECT THE STAGE, FOYER OR SERVICE WALK.",)
+            footer = "LEFT/RIGHT PAGE    ESC BACK"
         elif isinstance(panel, tuple):
             title, lines = EVIDENCE[panel[1]]
-            footer = "TAB  NOTES     ESC  CLOSE"
-        elif panel == "power":
-            title = "POWER RECOVERY - RETURN CIRCUIT"
-            art.draw_relay_board(surface, POWER_FIELDS, self.power, self.cursor, self.time)
-            lines = ()
-            footer = "LEFT/RIGHT NODE   UP/DOWN TURN   E TEST   TAB NOTES"
-        elif panel == "timeline":
-            title = "MEMORY RECOVERY - RECORD STRIP"
-            art.draw_record_strip(surface, EVENTS, self.timeline, self.record_cursor)
-            lines = ()
-            footer = "L/R PICK   E ADD   BACKSPACE UNDO   ENTER TEST"
-        elif panel == "choice":
-            title = "THE FINAL LOCK - PLAYER CONSENT"
-            for i, label in enumerate(("CONTINUE FOREVER", "ALLOW AN ENDING")):
-                color = art.TEAL if i == self.cursor else art.WHITE
-                draw_text(surface, ("> " if i == self.cursor else "  ") + label, (61, 88 + i * 31), color)
-            lines = ()
-            footer = "ARROWS SELECT     E CONFIRM"
-        elif panel == "security":
-            title = "SECURITY OVERRIDE"
-            lines = ("ENTER THE JOINED SIGN-OFF.", self.pin + "_")
-            footer = "TYPE LETTERS     ENTER  SUBMIT     TAB  NOTES"
+        elif panel == "sync":
+            title = f"SYNCHRONIZE CAMERAS    OFFSET {self.offset:+}"
+            art.draw_traces(surface, self.tick, self.offset)
+            footer = "L/R SCRUB     UP/DOWN SHIFT     E SYNC     TAB NOTES"
+        elif panel in ("verdict", "route", "choice"):
+            if panel == "verdict":
+                title = "RECONSTRUCT THE LOCKDOWN"
+                rows = (f"TRIGGER: {CAUSES[self.verdict[0]]}", f"ISSUED BY: {OPERATORS[self.verdict[1]]}")
+            elif panel == "route":
+                title = "SERVICE WALK - SAFETY CIRCUIT"
+                rows = tuple(f"{name}: {opts[self.route[i]]}" for i, (name, opts) in enumerate(ROUTES))
+            else:
+                title = "THE FINAL LOCK - PLAYER CONSENT"
+                rows = ("CONTINUE FOREVER", "ALLOW AN ENDING")
+            for i, row in enumerate(rows):
+                active = i == self.cursor
+                pygame.draw.rect(surface, art.TEAL if active else art.EDGE, (53, 84 + i * 34, 293, 25), 1)
+                draw_text(surface, ("> " if active else "  ") + row, (65, 92 + i * 34),
+                          art.TEAL if active else art.WHITE)
+            footer = ("ARROWS SELECT    E CONFIRM" if panel == "choice" else
+                      "L/R SELECT    UP/DOWN CHANGE    E TEST    TAB NOTES")
         else:
             title, lines, footer = {
-                "scan": ("MEMORY PROJECTOR", ("A DOOR EVENT WAS ERASED FROM THE TIMELINE.",),
-                         "E  APPLY GREY PIXEL     ESC  BACK"),
-                "power_done": (*EVIDENCE["power_word"], "ESC  BACK"),
-                "memory_done": (*EVIDENCE["memory_word"], "E  REPLAY RECORDING     ESC  BACK"),
-                "cat_slot": ("CAT-SHAPED GUARDIAN SLOT", ("AUTHORIZATION TOKEN REQUIRED.",),
-                             "E  INSERT GOLDEN CAT CORE     ESC  BACK"),
-                "consent": ("HUMAN CONSENT VERIFIED", ("FINAL PROTOCOL AVAILABLE.",), "E  FINISH TRIAL"),
-                "notice": ("PROJECT NEON", (self.response,), "ESC  BACK"),
+                "notice": ("PROJECT NEON", (self.message,), footer),
+                "lever": ("MANUAL RELEASE", ("THE BATTERY HOLDS THE LIGHTS. THE CORE IS ISOLATED.",
+                                            "FIT THE REVERSE GEAR AND PULL THE LEVER."), "E PULL LEVER    ESC BACK"),
+                "slot": ("GOLDEN CAT GUARDIAN", ("THE GUARDIAN CAN OBSERVE WITHOUT CONTROLLING THE DOOR.",),
+                         "E INSERT GOLDEN CAT CORE    ESC BACK"),
+                "consent": ("HUMAN CONSENT VERIFIED", ("GOODBYE IS A CHOICE. FINAL PROTOCOL AVAILABLE.",), "E FINISH TRIAL"),
             }[panel]
-        draw_text(surface, title, (200, 56), art.AMBER, anchor="midtop")
-        y = 90
+        art.label(surface, title, 200, 52, art.AMBER)
+        y = 92
         for line in lines:
-            for row in wrap_text(line, 284):
-                draw_text(surface, row, (55, y), art.WHITE)
-                y += 15
+            for row in wrap_text(line, 287):
+                draw_text(surface, row, (56, y), art.WHITE)
+                y += 14
             y += 10
-        if self.response and panel != "notice":
-            for i, row in enumerate(wrap_text(self.response, 288)):
-                draw_text(surface, row, (55, 199 + i * 11), art.AMBER)
-        draw_text(surface, footer, (200, 239), art.TEAL, anchor="midtop")
+        if self.message and panel != "notice":
+            for i, row in enumerate(wrap_text(self.message, 298)):
+                draw_text(surface, row, (52, 205 + i * 11), art.AMBER)
+        art.label(surface, footer, 200, 243, art.TEAL)
