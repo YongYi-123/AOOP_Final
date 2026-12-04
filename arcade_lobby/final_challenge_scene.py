@@ -244,7 +244,8 @@ class FinalChallengeScene(BaseScene):
                 self.recovered = True
                 self.remember("memory_word")
                 self.open("memory_done")
-                self.say(("CORE", "The last match ended. Their names disappeared from the board."),
+                self.say(("SYSTEM", "18:42. The tournament starts. All exit controls respond."),
+                         ("CORE", "The last match ended. Their names disappeared from the board."),
                          ("MIAO MEOW", "They were going home. You counted it as losing them."))
 
     def handle_password(self, event):
@@ -303,6 +304,8 @@ class FinalChallengeScene(BaseScene):
         surface.blit(cat, cat.get_rect(midbottom=(248, 239)))
         self.avatar.draw(surface)
         if self.dialogue:
+            if self.panel == "memory_done":
+                art.draw_memory_replay(surface, min(self.dialogue.index, 2))
             self.dialogue.draw(surface)
         elif isinstance(self.panel, (ConfirmPanel, CompletePanel)):
             self.panel.draw(surface)
@@ -347,7 +350,8 @@ class FinalChallengeScene(BaseScene):
                 color = art.TEAL if i == self.cursor else art.WHITE
                 draw_text(surface, ("> " if i == self.cursor else "  ") + line, (61, 88 + i * 31), color)
             lines = ()
-            footer = "ARROWS  ADJUST     E  VERIFY     TAB  NOTES"
+            footer = ("ARROWS  SELECT     E  CONFIRM" if panel == "choice" else
+                      "LEFT/RIGHT SELECT   UP/DOWN CHANGE   E VERIFY")
         elif panel == "security":
             title = "SECURITY OVERRIDE"
             lines = ("ENTER THE JOINED SIGN-OFF.", self.pin + "_")

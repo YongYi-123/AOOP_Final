@@ -136,3 +136,26 @@ def draw_status(surface, mapped, powered, opened):
             pygame.draw.rect(surface, TEAL if powered else AMBER, (x - 4, y - 4, 8, 8), 1)
     for rect, active in ((PROJECTOR, mapped), (POWER, powered), (TERMINAL, opened), (DOOR, opened)):
         surface.fill(TEAL if active else AMBER, (rect.right - 9, rect.top + 4, 5, 2))
+
+
+def draw_memory_replay(surface, beat):
+    """A cold security recording over the room's warm present-day palette."""
+    frame = pygame.Rect(44, 82, 312, 152)
+    surface.fill((26, 37, 52), frame)
+    pygame.draw.rect(surface, (98, 139, 158), frame, 2)
+    now = (("18:42", "TOURNAMENT START"), ("22:07", "LAST MATCH ENDS"),
+           ("22:11", "EXIT SEALED"))[beat]
+    draw_text(surface, "REC   " + now[0], (56, 94), AMBER)
+    draw_text(surface, now[1], (200, 216), WHITE, anchor="midtop")
+    for x in (69, 110, 151):
+        pygame.draw.rect(surface, (57, 76, 100), (x, 129, 30, 59))
+        pygame.draw.rect(surface, TEAL if beat < 2 else (75, 92, 110), (x + 5, 135, 20, 16), 1)
+    door = pygame.Rect(265, 128, 62, 69)
+    pygame.draw.rect(surface, (100, 155, 161), door, 2)
+    if beat == 2:
+        surface.fill((72, 87, 110), door.inflate(-4, -4))
+        pygame.draw.line(surface, AMBER, door.midtop, door.midbottom)
+    for i in range((5, 3, 1)[beat]):
+        x = (195 if beat == 0 else 226) + i * 9
+        pygame.draw.circle(surface, (152, 174, 189), (x, 167 + i % 2 * 8), 3)
+        surface.fill((123, 143, 169), (x - 2, 170 + i % 2 * 8, 5, 9))
