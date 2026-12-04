@@ -1,4 +1,6 @@
 """After-hours tournament floor, service corridor, and reconstructed memories."""
+from functools import lru_cache
+
 import pygame
 
 import unbeaten_art as tournament
@@ -22,6 +24,9 @@ HALL_STAGE = pygame.Rect(118, 69, 164, 32)
 HALL_DESK = pygame.Rect(26, 100, 79, 19)
 HALL_COATS = pygame.Rect(119, 181, 83, 27)
 HALL_REVIEW = pygame.Rect(303, 154, 72, 19)
+HALL_SEATS = tuple(pygame.Rect(x, y, 44, 12) for x, y in ((24, 150), (30, 161), (244, 183)))
+HALL_SNACK_CART = pygame.Rect(74, 135, 34, 17)
+FILM_DURATION = 15.5
 SERVICE_BENCH = pygame.Rect(125, 87, 233, 28)
 SERVICE_RACK = pygame.Rect(20, 156, 89, 31)
 SERVICE_CRATE = pygame.Rect(318, 192, 60, 47)
@@ -48,6 +53,10 @@ def _warm_pool(surface, x, y, width, height, color):
         ellipse = light.get_rect().inflate(-2 * inset, -inset)
         pygame.draw.ellipse(light, (*color, alpha), ellipse)
     surface.blit(light, (x - width // 2, y - height // 2))
+
+
+def desk_bounds(front):
+    return pygame.Rect(front.x, front.y - 8, front.w, front.h + 8)
 
 
 def _desk(surface, solid, top, front, sign):
@@ -103,12 +112,19 @@ def hall_surface():
     _desk(surface, HALL_REVIEW, (116, 100, 139), (77, 53, 92), "CAMERAS")
     surface.blit(tournament.terminal(), (315, 139))
     _slip(surface, 349, 149, (188, 221, 207))
-    for x, y in ((24, 150), (30, 161), (244, 183)):
-        _shadow(surface, x, y + 8, 44)
-        surface.blit(tournament.bench(44), (x, y))
-    surface.blit(tournament.popcorn(), (69, 146))
+    for seat in HALL_SEATS:
+        _shadow(surface, seat.x, seat.y + 8, seat.w)
+        surface.blit(tournament.bench(seat.w), seat.topleft)
+    _panel(surface, HALL_SNACK_CART, (161, 62, 85), (247, 175, 111))
+    for x in (78, 86, 94, 102):
+        surface.fill((244, 177, 141), (x, 141, 3, 10))
+    surface.blit(tournament.popcorn(), (78, 124))
+    _slip(surface, 94, 135)
+    label(surface, "LAST KERNEL", 92, 116, AMBER)
     surface.blit(tournament.soda_cups(), (252, 183))
     _coats(surface)
+    surface.fill((238, 189, 134), (188, 196, 3, 6))
+    surface.blit(tournament.photo_board(), (340, 8))
     _panel(surface, pygame.Rect(302, 213, 75, 38), (38, 48, 71), (138, 123, 158))
     for x in (306, 340):
         pane = pygame.Rect(x, 216, 31, 28)
@@ -118,6 +134,12 @@ def hall_surface():
     for x, y, color in ((119, 117, AMBER), (250, 120, PINK), (151, 135, TEAL), (232, 157, PINK),
                         (210, 125, AMBER), (233, 109, TEAL), (278, 193, AMBER)):
         surface.fill(color, (x, y, 3, 2))
+    # Paper stars, a torn finish ribbon and the final drinks tray mark the end of the party.
+    for x, y in ((123, 67), (260, 73), (295, 118), (214, 169), (266, 156)):
+        pygame.draw.line(surface, AMBER, (x - 2, y), (x + 2, y))
+        pygame.draw.line(surface, PINK, (x, y - 2), (x, y + 2))
+    for i in range(9):
+        surface.fill((223, 139, 159) if i % 2 else (244, 170, 121), (149 + i * 4, 104 + i % 3, 3, 1))
     label(surface, "AFTER THE LAST MATCH", 200, 111, AMBER)
     return surface
 
@@ -169,7 +191,11 @@ def service_surface():
     _desk(surface, SERVICE_BENCH, (166, 115, 78), (94, 65, 77), "EMERGENCY BENCH")
     surface.blit(pygame.transform.scale2x(tournament.terminal("green")), (153, 56))
     surface.blit(tournament.ledger_book(), (242, 83))
-    surface.blit(tournament.soda_cups(), (269, 76))
+    cup = pygame.Rect(270, 80, 11, 9)
+    surface.fill((174, 108, 137), cup)
+    pygame.draw.rect(surface, (216, 180, 141), (cup.right, 81, 4, 5), 1)
+    surface.fill((85, 52, 62), (cup.x, cup.y, cup.w, 2))
+    _slip(surface, 285, 85, (236, 184, 131))
     for i, color in enumerate((TEAL, PINK, AMBER)):
         surface.fill(color, (315 + i * 8, 86, 4, 2))
         surface.fill((65, 55, 78), (315 + i * 8, 90, 4, 4))
@@ -191,7 +217,16 @@ def service_surface():
     pygame.draw.line(surface, (208, 136, 99), (337, 176), (353, 163), 3)
     pygame.draw.circle(surface, WHITE, (353, 163), 3)
     _desk(surface, SERVICE_CRATE, (127, 96, 86), (87, 68, 85), "SPARES")
-    surface.blit(tournament.soda_cups(), (330, 188))
+    for x, tint in ((325, (121, 150, 151)), (342, (168, 117, 128)), (359, (150, 114, 92))):
+        _panel(surface, pygame.Rect(x, 194, 13, 10), tint)
+        surface.fill((209, 188, 154), (x + 4, 198, 5, 1))
+    _slip(surface, 320, 211, (222, 178, 137))
+    # Safety cables lead the eye to the real threshold.
+    for x, y in ((262, 177), (264, 185), (267, 193)):
+        surface.fill((148, 100, 110), (x, y, 2, 2))
+    pygame.draw.circle(surface, (119, 83, 98), (66, 228), 18, 2)
+    pygame.draw.circle(surface, (146, 97, 107), (66, 228), 13, 2)
+    pygame.draw.lines(surface, (119, 83, 98), False, [(79, 226), (93, 232), (105, 230)], 2)
     surface.fill((46, 52, 76), (141, 245, 118, 41))
     for x in range(146, 254, 12):
         pygame.draw.line(surface, (103, 95, 82), (x, 253), (x - 9, 266), 2)
@@ -236,58 +271,99 @@ def _lerp(start, end, progress):
     return round(start + (end - start) * progress)
 
 
+@lru_cache(maxsize=4)
+def _cast(color):
+    return tournament.person_sheet(tournament.person_look(f"memory-{color}", color, (68, 45, 64)))
+
+
 def _person(surface, x, y, color, time, moving=False, waving=False):
-    step = int(time * 8) % 2 if moving else 0
-    surface.fill((20, 20, 34), (x - 4, y - 2 + step, 3, 5))
-    surface.fill((20, 20, 34), (x + 2, y - 1 - step, 3, 5))
-    surface.fill(color, (x - 5, y - 10, 11, 9))
-    surface.fill((226, 177, 143), (x - 3, y - 16, 7, 6))
-    surface.fill((61, 42, 59), (x - 4, y - 17, 9, 3))
-    if waving:
-        pygame.draw.line(surface, (226, 177, 143), (x + 5, y - 7), (x + 10, y - 15 + step), 2)
+    pose = "walk" if moving else "wave" if waving else "idle"
+    row = _cast(color)["right" if moving else "down"][pose]
+    frame = row[int(time * 8) % len(row)] if moving or waving else row[0]
+    surface.blit(soft_shadow(14, 5, 85), (x - 7, y - 3))
+    surface.blit(frame, frame.get_rect(midbottom=(x, y)))
 
 
-def draw_memory(surface, service, elapsed):
-    """Two views of the same eight seconds after the award photograph."""
-    surface.fill((17, 20, 35))
-    frame = pygame.Rect(14, 29, 372, 219)
-    surface.fill((43, 44, 68), frame)
-    pygame.draw.rect(surface, (104, 126, 153), frame, 1)
-    surface.fill((80, 54, 80) if not service else (42, 63, 72), (15, 139, 370, 107))
-    for y in range(153, 242, 16):
-        pygame.draw.line(surface, (79, 76, 105), (16, y), (384, y))
+@lru_cache(maxsize=2)
+def _camera_set(service):
+    surface = pygame.Surface((400, 300))
+    surface.fill((15, 17, 29))
+    frame = pygame.Rect(12, 26, 376, 212)
+    surface.fill((43, 45, 67), frame)
+    pygame.draw.rect(surface, (115, 128, 154), frame, 1)
+    floor = (69, 53, 72) if not service else (45, 64, 74)
+    surface.fill(floor, (13, 139, 374, 98))
+    for y in range(153, 228, 14):
+        pygame.draw.line(surface, (93, 76, 96) if not service else (59, 79, 85), (13, y), (386, y))
+    for x in range(25, 385, 30):
+        surface.fill((57, 57, 83), (x, 40, 3, 93))
     if service:
-        _panel(surface, pygame.Rect(39, 65, 106, 65), (27, 37, 52), TEAL)
-        label(surface, "ROSTER 000" if elapsed >= 3.2 else "ROSTER 016", 92, 78, AMBER)
-        label(surface, "HOLD EXIT" if elapsed >= 3.85 else "DOOR MANUAL", 92, 100, PINK if elapsed >= 3.85 else TEAL)
-        _panel(surface, pygame.Rect(156, 145, 43, 52), (53, 66, 81))
-        pygame.draw.line(surface, AMBER, (179, 172), (179 + (10 if elapsed >= 6.8 else 0), 155), 3)
-        if elapsed >= 5.25:
-            _person(surface, _lerp(47, 157, (elapsed - 5.25) / 1.55), 198, AMBER, elapsed, elapsed < 6.8)
+        pygame.draw.lines(surface, EDGE, False, [(45, 71), (45, 54), (151, 54), (151, 143)], 2)
+        _desk(surface, pygame.Rect(145, 158, 74, 35), (118, 89, 83), (71, 64, 86), "MANUAL")
+        surface.blit(tournament.ledger_book(), (176, 150))
     else:
-        for x, color in ((32, PINK), (67, TEAL), (102, AMBER)):
-            surface.blit(tournament.cabinet(color, "continue", on=elapsed < 4.4, time=elapsed), (x, 99))
-        surface.blit(tournament.trophy(), (116, 74))
-        _person(surface, _lerp(143, 126, elapsed / 3), 197, PINK, elapsed, elapsed < 3)
-    door = pygame.Rect(268, 73, 74, 122)
-    _panel(surface, door, (91, 139, 164), TEAL)
-    outside = door.inflate(-8, -8)
-    close_height = _lerp(0, outside.height, (elapsed - 4.25) / 1.0)
+        surface.blit(tournament.banner((152, 71, 105)), (23, 50))
+        surface.blit(tournament.poster(), (125, 45))
+        surface.blit(tournament.trophy(), (122, 105))
+        surface.blit(tournament.bench(37), (142, 153))
+        for x in (273, 337):
+            pygame.draw.line(surface, (95, 116, 139), (x, 62), (x + 12, 48))
+    for x, color in ((238, (244, 139, 97)), (325, (115, 171, 213))):
+        _warm_pool(surface, x, 167, 108, 95, color)
+    return surface
+
+
+def draw_memory(surface, service, elapsed, paused=False):
+    """Two angles on the same incident, with timed beats and readable captions."""
+    surface.blit(_camera_set(service), (0, 0))
+    if service:
+        _panel(surface, pygame.Rect(39, 68, 110, 59), (24, 35, 49), TEAL)
+        label(surface, "ROSTER 000" if elapsed >= 6.5 else "ROSTER 016", 94, 79, AMBER)
+        hold = elapsed >= 7.2
+        label(surface, "HOLD EXIT" if hold else "DOOR MANUAL", 94, 103, PINK if hold else TEAL)
+        end_x = 153
+        lever_tip = (207, 150) if elapsed >= 12.7 else (196, 139)
+        pygame.draw.line(surface, AMBER, (196, 167), lever_tip, 3)
+        pygame.draw.circle(surface, WHITE, lever_tip, 3)
+        if elapsed >= 10.5:
+            _person(surface, _lerp(35, end_x, (elapsed - 10.5) / 2.1), 203,
+                    AMBER, elapsed, elapsed < 12.6)
+    else:
+        for x, color in ((27, PINK), (62, TEAL), (97, AMBER)):
+            surface.blit(tournament.cabinet(color, "continue", on=elapsed < 7.5, time=elapsed), (x, 113))
+    door = pygame.Rect(266, 72, 78, 120)
+    _panel(surface, door, (81, 128, 152), TEAL)
+    inside = door.inflate(-8, -8)
+    surface.fill((48, 69, 96), inside)
+    for i, width in enumerate((61, 29, 12)):
+        y = inside.bottom - (i + 1) * 16
+        surface.fill((87 - i * 9, 111 - i * 7, 135 - i * 4),
+                     (inside.centerx - width // 2, y, width, 1))
+    close_height = _lerp(0, inside.height, (elapsed - 8.1) / 1.55)
     if close_height:
-        surface.fill((89, 96, 127), (outside.x, outside.y, outside.w, close_height))
-        for y in range(outside.y + 4, outside.y + close_height, 6):
-            pygame.draw.line(surface, (56, 63, 93), (outside.x, y), (outside.right - 1, y))
-    x = _lerp(188, 251, (elapsed - 1.6) / 2.45)
-    reach = 0 if elapsed < 5.5 else (int(elapsed * 7) % 3 if elapsed < 6.4 else 1)
-    _person(surface, x + reach, 194, (156, 191, 196), elapsed, 1.6 < elapsed < 4.05, 1.1 < elapsed < 2.0)
-    if 1.0 <= elapsed < 1.2:
-        flash = pygame.Surface(frame.size, pygame.SRCALPHA)
-        flash.fill((255, 230, 193, round(145 * (1 - (elapsed - 1.0) / 0.2))))
-        surface.blit(flash, frame)
-    label(surface, "REC / SERVICE WALK" if service else "REC / EXIT FOYER", 200, 10, TEAL)
-    caption = ("KEVIN REACHES FOR MANUAL RELEASE." if elapsed >= 6.7 else
-               "I THOUGHT HE WAS WAITING FOR SOMEONE." if elapsed >= 6.4 and not service else
-               "THE SHUTTER FALLS." if elapsed >= 4.25 else
-               "GOOD NIGHT. SEE YOU TOMORROW." if elapsed >= 1.15 else "THE WINNER'S LAST PHOTO.")
-    label(surface, caption, 200, 259)
-    label(surface, "ESC SKIP", 200, 281, AMBER)
+        surface.fill((91, 95, 118), (inside.x, inside.y, inside.w, close_height))
+        for y in range(inside.y + 4, inside.y + close_height, 6):
+            pygame.draw.line(surface, (57, 61, 85), (inside.x, y), (inside.right - 1, y))
+        surface.fill(PINK, (inside.x, inside.y + close_height - 1, inside.w, 1))
+    x = _lerp(178, 250, (elapsed - 3.0) / 4.1)
+    _person(surface, x, 200, (126, 166, 188), elapsed,
+            3.0 < elapsed < 7.1, 2.15 < elapsed < 3.0)
+    if 1.8 <= elapsed < 2.15:
+        flash = pygame.Surface((374, 210), pygame.SRCALPHA)
+        flash.fill((255, 230, 193, round(150 * (1 - (elapsed - 1.8) / 0.35))))
+        surface.blit(flash, (13, 27))
+    surface.fill(AMBER if int(elapsed * 2) % 2 == 0 else EDGE, (23, 35, 4, 4))
+    label(surface, "REC / SERVICE WALK" if service else "REC / EXIT FOYER", 200, 9, TEAL)
+    if elapsed >= 11.6:
+        caption = "KEVIN: THERE HAS TO BE A MANUAL RELEASE." if service else "MIAO: I THOUGHT HE WAS WAITING FOR SOMEONE."
+    elif elapsed >= 7.9:
+        caption = "CORE: HOLD EXIT. KEEP THE PLAYERS INSIDE." if service else "THE SHUTTER FALLS. THE HANDLE WON'T MOVE."
+    elif elapsed >= 3.8:
+        caption = "CORE: ROSTER EMPTY. CHECKING OCCUPANCY." if service else "GOOD NIGHT. SEE YOU TOMORROW."
+    elif elapsed >= 1.8:
+        caption = "THE WINNER'S LAST PHOTO."
+    else:
+        caption = "THE TOURNAMENT HAS JUST ENDED."
+    surface.fill((29, 24, 42), (13, 243, 374, 27))
+    label(surface, caption, 200, 253)
+    label(surface, "SPACE RESUME   ESC SKIP" if paused else "SPACE PAUSE   ESC SKIP", 200, 281, AMBER)

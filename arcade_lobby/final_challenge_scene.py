@@ -3,7 +3,7 @@ import pygame
 
 import final_challenge_art as art
 from final_lock_story import (
-    CAUSES, EVIDENCE, FOYER_FLASH, OPERATORS, ROUTES, STAGE_FLASH,
+    CAUSES, EVIDENCE, FOYER_FLASH, OPERATORS, OPTIONAL_NOTES, ROUTES, STAGE_FLASH,
 )
 from golden_age_scene import Companion, Spot
 from golden_age_ui import CompletePanel, ConfirmPanel, nav
@@ -15,7 +15,7 @@ from ui import draw_text, wrap_text
 TRIAL_ID = "trial_03"
 TITLE = "THE FINAL LOCK"
 PROGRESS_VERSION = 2
-CUE_POINTS = ((1.0, "confirm"), (3.2, "glitch"), (4.25, "vend_drop"))
+CUE_POINTS = ((1.8, "confirm"), (6.5, "glitch"), (8.1, "vend_drop"))
 CHECKPOINTS = ("foyer_seen", "aligned", "service_seen", "deduced", "isolated", "released", "guarded")
 
 
@@ -40,6 +40,7 @@ class FinalChallengeScene(BaseScene):
         self.time = 0.0
         self.film = None
         self.elapsed = 0.0
+        self.film_paused = False
         self.panel = None
         self.dialogue = None
         self.message = ""
@@ -54,6 +55,8 @@ class FinalChallengeScene(BaseScene):
         self.companions = {"hall": Companion((240, 204)), "service": Companion((283, 222))}
         self.room_stations = {
             "hall": [
+                self.spot("snack", "READ POPCORN RECEIPT", (64, 151, 36, 25), lambda: self.read_optional("snack")),
+                self.spot("coat", "CHECK THE COAT POCKET", (132, 208, 66, 21), lambda: self.read_optional("coat")),
                 self.spot("score", "READ SCOREKEEPER SLIP", (32, 118, 64, 23), lambda: self.inspect("score")),
                 self.spot("camera", "READ CAMERA SERVICE NOTE", (345, 174, 33, 26), lambda: self.inspect("camera")),
                 self.spot("foyer", "SCAN FOYER WITH GREY PIXEL", (303, 252, 73, 24), self.foyer),
@@ -61,6 +64,8 @@ class FinalChallengeScene(BaseScene):
                 self.spot("miao", "TALK TO MIAO", (226, 190, 29, 29), self.miao),
             ],
             "service": [
+                self.spot("mug", "READ KEVIN'S MUG LABEL", (263, 115, 33, 24), lambda: self.read_optional("mug")),
+                self.spot("spares", "READ SPARE PARTS TAG", (283, 197, 35, 27), lambda: self.read_optional("spares")),
                 self.spot("hall_door", "BACK TO TOURNAMENT HALL", (32, 94, 49, 27), self.enter_hall),
                 self.spot("wiring", "READ WIRING DIAGRAM", (21, 188, 44, 21), lambda: self.inspect("wiring")),
                 self.spot("motor", "READ MOTOR TAG", (67, 188, 43, 21), lambda: self.inspect("motor")),
@@ -77,9 +82,12 @@ class FinalChallengeScene(BaseScene):
             pygame.Rect(12, 0, 376, 68), pygame.Rect(12, 286, 376, 14),
         ]
         self.room_solids = {
-            "hall": bounds + [art.HALL_STAGE, art.HALL_DESK, art.HALL_REVIEW, art.HALL_COATS,
-                              art.SERVICE_DOOR, pygame.Rect(302, 213, 75, 38)],
-            "service": bounds + [art.SERVICE_BENCH, art.SERVICE_RACK, art.SERVICE_CRATE, art.HALL_DOOR,
+            "hall": bounds + [art.HALL_STAGE, art.desk_bounds(art.HALL_DESK),
+                              art.desk_bounds(art.HALL_REVIEW), art.HALL_COATS,
+                              art.SERVICE_DOOR, pygame.Rect(302, 213, 75, 38),
+                              *art.HALL_SEATS, art.HALL_SNACK_CART],
+            "service": bounds + [art.desk_bounds(art.SERVICE_BENCH), art.desk_bounds(art.SERVICE_RACK),
+                                 art.desk_bounds(art.SERVICE_CRATE), art.HALL_DOOR,
                                  pygame.Rect(318, 161, 48, 28),
                                  pygame.Rect(12, 252, 159, 34), pygame.Rect(229, 252, 159, 34)],
         }
@@ -169,6 +177,9 @@ class FinalChallengeScene(BaseScene):
         self.remember(key)
         self.open(("clue", key))
 
+    def read_optional(self, key):
+        self.open(("optional", key))
+
     def miao(self):
         self.remember("miao")
         self.say(*(("MIAO MEOW", line) for line in EVIDENCE["miao"][1]))
@@ -177,6 +188,7 @@ class FinalChallengeScene(BaseScene):
         self.open(None)
         self.film = service
         self.elapsed = 0.0
+        self.film_paused = False
 
     def end_film(self):
         service = self.film
@@ -225,8 +237,10 @@ class FinalChallengeScene(BaseScene):
             self.open("notice", "THE SHUTTER HAS TO BE RELEASED FROM THE SERVICE WALK.")
 
     def verify_sync(self):
-        if "foyer_seen" not in self.progress or "camera" not in self.clues:
-            self.message = "SCAN THE FOYER AND READ THE CAMERA SERVICE NOTE."
+        if "foyer_seen" not in self.progress:
+            self.message = "MISSING FOYER RECORDING. SCAN THE GLASS AT THE BOTTOM RIGHT."
+        elif "camera" not in self.clues:
+            self.message = "MISSING CAMERA NOTE. READ THE SLIP ON THE RIGHT OF THE CAMERA DESK."
         elif (self.tick, self.tick + self.offset) != (STAGE_FLASH, FOYER_FLASH):
             self.message = "FIND A MOMENT THAT BOTH CAMERAS RECORDED."
         else:
@@ -284,6 +298,8 @@ class FinalChallengeScene(BaseScene):
         if self.film is not None:
             if event.key == pygame.K_ESCAPE:
                 self.end_film()
+            elif event.key == pygame.K_SPACE and not getattr(event, "repeat", False):
+                self.film_paused = not self.film_paused
             return
         if self.dialogue:
             self.dialogue.handle_event(event)
@@ -379,12 +395,14 @@ class FinalChallengeScene(BaseScene):
         self.time += dt
         self.room_fade = max(0.0, self.room_fade - dt)
         if self.film is not None:
+            if self.film_paused:
+                return
             previous = self.elapsed
             self.elapsed += dt
             for when, sound in CUE_POINTS:
                 if previous < when <= self.elapsed:
                     self.game.audio.play(sound)
-            if self.elapsed >= 8.0:
+            if self.elapsed >= art.FILM_DURATION:
                 self.end_film()
             return
         modal = self.panel is not None or self.dialogue is not None
@@ -412,7 +430,7 @@ class FinalChallengeScene(BaseScene):
 
     def draw(self, surface):
         if self.film is not None:
-            art.draw_memory(surface, self.film, self.elapsed)
+            art.draw_memory(surface, self.film, self.elapsed, self.film_paused)
             return
         surface.blit(self.room_backdrops[self.room], (0, 0))
         if self.room == "hall":
@@ -454,7 +472,11 @@ class FinalChallengeScene(BaseScene):
                 lines = ("INSPECT THE STAGE, FOYER OR SERVICE WALK.",)
             footer = "LEFT/RIGHT PAGE    ESC BACK"
         elif isinstance(panel, tuple):
-            title, lines = EVIDENCE[panel[1]]
+            if panel[0] == "optional":
+                title, lines = OPTIONAL_NOTES[panel[1]]
+                footer = "ESC BACK"
+            else:
+                title, lines = EVIDENCE[panel[1]]
         elif panel == "sync":
             title = f"SYNCHRONIZE CAMERAS    OFFSET {self.offset:+}"
             art.draw_traces(surface, self.tick, self.offset)

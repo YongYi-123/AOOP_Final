@@ -7,6 +7,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame
 
+import final_challenge_art as art
 from final_challenge_scene import FinalChallengeScene
 from legacy_terminal import LegacyTerminalScene
 from play_trial03 import build_preview
@@ -66,9 +67,13 @@ class FinalLockTests(unittest.TestCase):
         self.assertNotIn("relay", {station.key for station in room.stations})
         room.enter_service()
         self.assertEqual(room.room, "hall")
+        visit(room, "snack")
+        self.assertEqual(room.panel, ("optional", "snack"))
+        self.assertFalse(room.clues)
+        tap(pygame.K_ESCAPE)
         visit(room, "sync")
         tap(pygame.K_e)
-        self.assertIn("SCAN THE FOYER", room.message)
+        self.assertIn("MISSING FOYER RECORDING", room.message)
         tap(pygame.K_ESCAPE)
         for name in ("score", "camera"):
             visit(room, name)
@@ -81,6 +86,14 @@ class FinalLockTests(unittest.TestCase):
         for _ in range(80):
             game.step([], 1 / 60)
         self.assertNotEqual(early_frame, pygame.image.tobytes(game.canvas, "RGB"))
+        tap(pygame.K_SPACE)
+        paused_at = room.elapsed
+        for _ in range(30):
+            game.step([], 1 / 60)
+        self.assertEqual(room.elapsed, paused_at)
+        tap(pygame.K_SPACE)
+        game.step([], 1 / 60)
+        self.assertGreater(room.elapsed, paused_at)
         tap(pygame.K_ESCAPE)
         read_dialogue(room)
         visit(room, "sync")
@@ -90,7 +103,7 @@ class FinalLockTests(unittest.TestCase):
         tap(pygame.K_UP, 3)
         tap(pygame.K_e)
         self.assertIs(room.film, True)
-        for _ in range(485):
+        for _ in range(round(art.FILM_DURATION * 60) + 5):
             game.step([], 1 / 60)
         self.assertIsNone(room.film)
         self.assertEqual(room.panel, "verdict")
@@ -164,3 +177,36 @@ class FinalLockTests(unittest.TestCase):
         wait_for(LegacyTerminalScene)
         tap(pygame.K_e)
         self.assertFalse(wait_for(FinalChallengeScene).progress)
+
+
+    def test_walk_cannot_cross_furniture_from_either_side(self):
+        game = build_preview()
+        self.addCleanup(game.quit)
+        game.scenes.current.select()
+        for _ in range(60):
+            game.step([], 1 / 60)
+        room = game.scenes.current
+        self.assertIsInstance(room, FinalChallengeScene)
+        room.dialogue = None
+
+        def check(rect, direction, key, start):
+            room.avatar.x, room.avatar.y = start
+            room.avatar.held[:] = [key]
+            for _ in range(60):
+                room.update(1 / 60)
+                self.assertFalse(room.avatar.feet.colliderect(rect))
+            if direction == "up":
+                self.assertAlmostEqual(room.avatar.feet.top, rect.bottom)
+            else:
+                self.assertAlmostEqual(room.avatar.feet.bottom, rect.top)
+            room.avatar.held.clear()
+
+        for desk in (art.HALL_REVIEW, art.HALL_DESK):
+            rect = art.desk_bounds(desk)
+            check(rect, "up", pygame.K_UP, (rect.centerx, rect.bottom + 25))
+            check(rect, "down", pygame.K_DOWN, (rect.centerx, rect.top - 10))
+        room.mark("deduced")
+        room.enter_service()
+        for desk in (art.SERVICE_BENCH, art.SERVICE_RACK, art.SERVICE_CRATE):
+            rect = art.desk_bounds(desk)
+            check(rect, "up", pygame.K_UP, (rect.centerx, rect.bottom + 12))
