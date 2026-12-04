@@ -148,12 +148,13 @@ class PromptBubble:
         much of an `avoid` rect it would cover (heavily) and how far it is from the
         preferred spot (lightly); the best one wins. A spot that was clear last
         time is kept while it stays clear, so the bubble does not jump around."""
-        ax, ay = self.anchor
+        # Movement uses subpixel positions; placement searches whole screen pixels.
+        ax, ay = map(int, self.anchor)
         w, h = self._frames_for(False)[0].get_size()
         feet_y = ay + self.HEAD_GAP
         above_y, below_y = ay - h, feet_y + 4
         pref_y = below_y if below_first else above_y
-        key = (self.anchor, self.label, below_first, tuple(map(tuple, avoid)))
+        key = ((ax, ay), self.label, below_first, tuple(map(tuple, avoid)))
         if key == self._key:
             return self._rect, self._tail_up
         spots = []
