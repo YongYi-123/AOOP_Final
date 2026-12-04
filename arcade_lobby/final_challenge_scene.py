@@ -46,26 +46,69 @@ class FinalChallengeScene(BaseScene):
         self.cursor = self.page = self.tick = self.offset = 0
         self.verdict = [1, 0]
         self.route = [0, 0, 0]
-        self.static = art.room_surface()
-        self.companion = Companion((294, 226))
-        self.stations = [
-            self.spot("score", "READ SCOREKEEPER SLIP", (52, 114, 33, 25), lambda: self.inspect("score")),
-            self.spot("camera", "READ CAMERA SERVICE NOTE", (136, 112, 33, 26), lambda: self.inspect("camera")),
-            self.spot("wiring", "READ WIRING DIAGRAM", (249, 106, 26, 25), lambda: self.inspect("wiring")),
-            self.spot("motor", "READ MOTOR TAG", (359, 102, 26, 29), lambda: self.inspect("motor")),
-            self.spot("foyer", "SCAN FOYER WITH GREY PIXEL", (102, 207, 44, 19), self.foyer),
-            self.spot("sync", "COMPARE CAMERA RECORDS", (277, 97, 40, 26), self.sync),
-            self.spot("relay", "TEST SAFETY CIRCUIT", (325, 86, 57, 19), self.relay),
-            self.spot("lever", "USE MANUAL RELEASE", (320, 131, 43, 23), self.lever),
-            self.spot("slot", "GUARDIAN SLOT", (239, 228, 38, 26), self.slot),
-            self.spot("miao", "TALK TO MIAO", (281, 214, 30, 25), self.miao),
-        ]
-        self.solids = [
+        self.room = "hall"
+        self.room_backdrops = {"hall": art.hall_surface(), "service": art.service_surface()}
+        self.room_fade = 0.0
+        self.fade_overlay = pygame.Surface((400, 300))
+        self.fade_overlay.fill(art.INK)
+        self.companions = {"hall": Companion((240, 204)), "service": Companion((283, 222))}
+        self.room_stations = {
+            "hall": [
+                self.spot("score", "READ SCOREKEEPER SLIP", (32, 118, 64, 23), lambda: self.inspect("score")),
+                self.spot("camera", "READ CAMERA SERVICE NOTE", (345, 174, 33, 26), lambda: self.inspect("camera")),
+                self.spot("foyer", "SCAN FOYER WITH GREY PIXEL", (303, 252, 73, 24), self.foyer),
+                self.spot("sync", "COMPARE CAMERA RECORDS", (300, 174, 40, 26), self.sync),
+                self.spot("miao", "TALK TO MIAO", (226, 190, 29, 29), self.miao),
+            ],
+            "service": [
+                self.spot("hall_door", "BACK TO TOURNAMENT HALL", (32, 94, 49, 27), self.enter_hall),
+                self.spot("wiring", "READ WIRING DIAGRAM", (21, 188, 44, 21), lambda: self.inspect("wiring")),
+                self.spot("motor", "READ MOTOR TAG", (67, 188, 43, 21), lambda: self.inspect("motor")),
+                self.spot("relay", "TEST SAFETY CIRCUIT", (141, 115, 119, 32), self.relay),
+                self.spot("lever", "USE MANUAL RELEASE", (314, 143, 54, 18), self.lever),
+                self.spot("slot", "GUARDIAN SLOT", (238, 226, 38, 26), self.slot),
+                self.spot("miao", "TALK TO MIAO", (278, 207, 30, 29), self.miao),
+            ],
+        }
+        self.service_door = Spot("service_door", "ENTER SERVICE WALK", art.SERVICE_DOOR,
+                                 (335, 92, 45, 26), self.enter_service)
+        bounds = [
             pygame.Rect(0, 0, 12, 300), pygame.Rect(388, 0, 12, 300),
-            pygame.Rect(12, 0, 376, 26), pygame.Rect(12, 286, 376, 14),
-            art.STAGE, art.BENCH, art.DIVIDER, art.COAT_RACK,
-            pygame.Rect(12, 252, 159, 34), pygame.Rect(229, 252, 159, 34),
+            pygame.Rect(12, 0, 376, 68), pygame.Rect(12, 286, 376, 14),
         ]
+        self.room_solids = {
+            "hall": bounds + [art.HALL_STAGE, art.HALL_DESK, art.HALL_REVIEW, art.HALL_COATS,
+                              art.SERVICE_DOOR, pygame.Rect(302, 213, 75, 38)],
+            "service": bounds + [art.SERVICE_BENCH, art.SERVICE_RACK, art.SERVICE_CRATE, art.HALL_DOOR,
+                                 pygame.Rect(318, 161, 48, 28),
+                                 pygame.Rect(12, 252, 159, 34), pygame.Rect(229, 252, 159, 34)],
+        }
+
+    @property
+    def stations(self):
+        stations = self.room_stations[self.room]
+        if self.room == "hall" and "deduced" in self.progress:
+            return [*stations, self.service_door]
+        return stations
+
+    def enter_service(self):
+        if "deduced" not in self.progress:
+            return
+        self.move_rooms("service", art.SERVICE_START, "down")
+
+    def enter_hall(self):
+        self.move_rooms("hall", art.HALL_RETURN, "down")
+        self.outside = False
+
+    def move_rooms(self, room, position, facing):
+        self.stop()
+        self.room = room
+        self.avatar.x, self.avatar.y = position
+        self.avatar.facing = facing
+        self.avatar.stop()
+        self.avatar.prompt.alpha = 0
+        self.room_fade = 0.25
+        self.game.audio.play("circuit_click")
 
     def spot(self, key, prompt, area, action):
         zone = pygame.Rect(area)
@@ -199,7 +242,8 @@ class FinalChallengeScene(BaseScene):
             self.mark("deduced")
             self.open(None)
             self.say(("MIAO MEOW", "They reset the tournament, but the people were still inside."),
-                     ("CORE", "Roster empty. I thought I could keep everyone if I held the door."))
+                     ("CORE", "Roster empty. I thought I could keep everyone if I held the door."),
+                     ("SYSTEM", "Incident reconstructed. Service door released on the right wall."))
 
     def verify_route(self):
         if not {"wiring", "motor"} <= self.clues:
@@ -333,6 +377,7 @@ class FinalChallengeScene(BaseScene):
 
     def update(self, dt):
         self.time += dt
+        self.room_fade = max(0.0, self.room_fade - dt)
         if self.film is not None:
             previous = self.elapsed
             self.elapsed += dt
@@ -343,9 +388,12 @@ class FinalChallengeScene(BaseScene):
                 self.end_film()
             return
         modal = self.panel is not None or self.dialogue is not None
-        solids = self.solids if "guarded" in self.progress else self.solids + [art.PORTAL]
+        in_service = self.room == "service"
+        solids = self.room_solids[self.room]
+        if in_service and "guarded" not in self.progress:
+            solids = [*solids, art.PORTAL]
         self.avatar.update(dt, (0, 0) if modal else self.controls.direction(self.avatar.held), solids)
-        if "guarded" in self.progress and not modal and not self.verified:
+        if in_service and "guarded" in self.progress and not modal and not self.verified:
             if self.avatar.y >= 272:
                 self.outside = True
             elif self.outside and self.avatar.y <= 244:
@@ -366,10 +414,15 @@ class FinalChallengeScene(BaseScene):
         if self.film is not None:
             art.draw_memory(surface, self.film, self.elapsed)
             return
-        surface.blit(self.static, (0, 0))
-        art.draw_portal(surface, "released" in self.progress, "isolated" in self.progress)
-        cat = self.companion.image(1)
-        surface.blit(cat, cat.get_rect(midbottom=(294, 226)))
+        surface.blit(self.room_backdrops[self.room], (0, 0))
+        if self.room == "hall":
+            if "deduced" in self.progress:
+                art.draw_service_door(surface, art.SERVICE_DOOR, "SERVICE")
+        else:
+            art.draw_portal(surface, "released" in self.progress, "isolated" in self.progress)
+        companion = self.companions[self.room]
+        cat = companion.image(1)
+        surface.blit(cat, cat.get_rect(midbottom=(round(companion.x), round(companion.y))))
         self.avatar.draw(surface)
         if self.dialogue:
             self.dialogue.draw(surface)
@@ -381,6 +434,9 @@ class FinalChallengeScene(BaseScene):
             if self.nearby:
                 self.avatar.prompt.draw(surface, self.time, [self.nearby.rect], below_first=True)
             art.label(surface, "E INTERACT    TAB EVIDENCE    ESC LEAVE", 200, 289)
+        if self.room_fade:
+            self.fade_overlay.set_alpha(round(220 * self.room_fade / 0.25))
+            surface.blit(self.fade_overlay, (0, 0))
 
     def draw_panel(self, surface):
         pygame.draw.rect(surface, art.INK, (24, 35, 352, 227))
