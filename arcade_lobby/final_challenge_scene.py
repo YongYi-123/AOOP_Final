@@ -5,7 +5,6 @@ import final_challenge_art as art
 from golden_age_scene import Companion, Spot
 from golden_age_ui import CompletePanel, ConfirmPanel, nav
 from local_session import GameEvent
-from puzzle_maze.grey_pixel_scene import draw_pixel
 from quests import SECRET_ITEM_DUNGEON
 from scene_base import BaseScene
 from story_dialogue import Line, StoryDialogue
@@ -221,6 +220,9 @@ class FinalChallengeScene(BaseScene):
         surface.blit(self.static, (0, 0))
         art.draw_status(surface, self.mapped, self.powered, self.opened)
         if self.mapped:
+            # The scene registry makes sibling packages available during lobby startup.
+            from puzzle_maze.grey_pixel_scene import draw_pixel
+
             draw_pixel(surface, (art.PROJECTOR.centerx, art.PROJECTOR.top + 16))
         cat = self.companion.image(1)
         surface.blit(cat, cat.get_rect(midbottom=(round(self.companion.x), round(self.companion.y))))

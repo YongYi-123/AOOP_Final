@@ -1,5 +1,8 @@
 """Trial 03 from the VEND-O-MATIC to the completion card."""
 import os
+from pathlib import Path
+import subprocess
+import sys
 import unittest
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -14,6 +17,18 @@ from player_profile import PlayerProfile
 
 
 class FinalChallengeTests(unittest.TestCase):
+    def test_lobby_entrypoints_work_without_pythonpath(self):
+        root = Path(__file__).resolve().parents[1]
+        env = dict(os.environ)
+        env.pop("PYTHONPATH", None)
+        for entrypoint in ("main.py", "play_trial03.py"):
+            with self.subTest(entrypoint=entrypoint):
+                result = subprocess.run(
+                    [sys.executable, str(Path("arcade_lobby") / entrypoint), "--help"],
+                    cwd=root, env=env, capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_vending_entry_checkpoints_completion_and_replay(self):
         game = build_preview(vending=True)
         self.addCleanup(game.quit)
