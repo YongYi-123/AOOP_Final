@@ -5,6 +5,7 @@ import final_challenge_art as art
 from golden_age_scene import Companion, Spot
 from golden_age_ui import CompletePanel, ConfirmPanel, nav
 from local_session import GameEvent
+from puzzle_maze.grey_pixel_scene import draw_pixel
 from quests import SECRET_ITEM_DUNGEON
 from scene_base import BaseScene
 from story_dialogue import Line, StoryDialogue
@@ -160,9 +161,14 @@ class FinalChallengeScene(BaseScene):
         if isinstance(self.panel, (ConfirmPanel, CompletePanel)):
             self.panel.handle_event(event)
             if self.panel.closed:
-                result = self.panel.result
+                panel = self.panel
                 self.panel = None
-                if result in ("yes", "return"):
+                if isinstance(panel, ConfirmPanel) and panel.title == "OPEN RETURN PATH?":
+                    if panel.result == "yes":
+                        self.finish()
+                    else:
+                        self.open_panel("terminal")
+                elif panel.result in ("yes", "return"):
                     self.game.scenes.pop()
             return
         action = nav(event)
@@ -193,7 +199,8 @@ class FinalChallengeScene(BaseScene):
                 self.message = ""
             elif action == "ok":
                 if tuple(self.code) == RETURN_CODE:
-                    self.finish()
+                    self.open_panel(ConfirmPanel("OPEN RETURN PATH?", ["EXIT CONTROL IS READY."],
+                                                 yes="OPEN", no="BACK"))
                 else:
                     self.message = "ORDER REJECTED. CHECK THE RECOVERED MAP."
 
@@ -213,6 +220,8 @@ class FinalChallengeScene(BaseScene):
     def draw(self, surface):
         surface.blit(self.static, (0, 0))
         art.draw_status(surface, self.mapped, self.powered, self.opened)
+        if self.mapped:
+            draw_pixel(surface, (art.PROJECTOR.centerx, art.PROJECTOR.top + 16))
         cat = self.companion.image(1)
         surface.blit(cat, cat.get_rect(midbottom=(round(self.companion.x), round(self.companion.y))))
         self.avatar.draw(surface)

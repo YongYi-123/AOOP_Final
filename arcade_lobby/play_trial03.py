@@ -6,9 +6,10 @@ from legacy_terminal import LegacyTerminalScene
 from local_session import LocalSession
 from player_profile import PlayerProfile
 from quests import SECRET_ITEM_CLAW, SECRET_ITEM_DUNGEON, SECRET_ITEM_RETRO_RACER, trial_earnings
+from vending_ui import VendingScene
 
 
-def build_preview():
+def build_preview(vending=False):
     profile = PlayerProfile(profile_id="trial03-test", display_name="TESTER")
     profile.set_story({
         "opening_done": True,
@@ -24,6 +25,9 @@ def build_preview():
     tokens, tickets = trial_earnings("trial_03")
     profile.add_tokens(tokens)
     profile.add_tickets(tickets)
+    if vending:
+        game.scenes.push(VendingScene(game, game.session.primary), fade=False)
+        return game
     terminal = LegacyTerminalScene(game, game.session.primary)
     terminal.index = 2
     terminal.time = terminal.boot_time
@@ -33,8 +37,8 @@ def build_preview():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
-    build_preview().run()
+    parser.add_argument("--vending", action="store_true", help="start at VEND-O-MATIC and enter the hidden code")
+    build_preview(parser.parse_args().vending).run()
 
 
 if __name__ == "__main__":

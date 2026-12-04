@@ -1,6 +1,6 @@
 # Trial 03 · The Final Challenge
 
-**Design draft.** The room is the Project NEON emergency control chamber. The player restores the way back out and verifies that the exit is usable from the player side. The Grey Pixel found in Puzzle Maze is the key to reading the original return path.
+**Playable first version.** The room is the Project NEON emergency control chamber. The player restores the way back out and verifies that the exit is usable from the player side. The Grey Pixel found in Puzzle Maze is the key to reading the original return path.
 
 ## Entry and ending
 
@@ -17,7 +17,7 @@ Use the Lobby's 400 × 300 logical canvas with a single walkable room. Place the
 
 | Step | Player action | Feedback |
 | --- | --- | --- |
-| Restore the map | Inspect the projector and apply Grey Pixel. It reveals the original return path and three numbered symbols. | The silver pixel icon appears in the slot during the scan. The path stays visible on the floor and the three symbols are added to Notes. |
+| Restore the map | Inspect the projector and apply Grey Pixel. It reveals the original return path and three numbered symbols. | The silver pixel icon appears in the slot during the scan. The path stays visible on the floor and the three symbols are available in Notes. |
 | Restore power | Rotate two misaligned junctions to reconnect the terminal to the exit circuit. Inspecting the panel shows the same path in miniature. | Each correctly connected stretch lights up. A disconnected stretch stays amber. Wrong turns can be immediately undone. |
 | Open the return path | At the control terminal, enter the three symbols in their numbered order, then confirm **OPEN RETURN PATH**. | A wrong sequence leaves the panel open for another attempt. A correct sequence makes the exit light and marks Trial 03 complete. The completion card offers a return to the arcade or staying in the room. |
 
@@ -28,4 +28,9 @@ Miao can point the player toward the next unsolved station without giving its an
 - Reuse the Lobby player and controls, Golden Age prompt placement, and StoryDialogue frame. Use **E / Enter** to inspect, arrows to rotate or select within a panel, **Esc** to close the current panel, and **Tab** to review clues. Display only the available actions at the bottom of each panel.
 - Keep puzzle state scoped to the current profile and separate from surface drawing. Leaving before the final confirmation grants no trial completion. Replays can start fresh and completion is recorded at most once.
 - Reuse the Grey Pixel silhouette from the existing reveal, with the same silver and subdued cyan. The projector hint, physical floor route and panel diagram must show the same route.
-- Build a disposable room preview first. Then verify the real terminal's entry conditions, early exit, wrong inputs, completion, save reload and replay. Exercise the full Chapter 02-to-03 path when Trial 02 is playable.
+- The disposable preview and integration test cover terminal entry, early exit, wrong inputs, completion and replay. The production route remains available through VEND-O-MATIC after Chapter 02.
+
+
+## Try the first version
+
+Run `python arcade_lobby/play_trial03.py` from the repository root. Trial 03 is selected in Legacy Terminal. Use `--vending` to start at VEND-O-MATIC, enter **↑ ↑ ↓ ↓ ← → ← → B A**, then select Trial 03. Both modes use an in-memory profile. On a normal save, use the same machine in the arcade after completing Chapter 02 and recovering Grey Pixel.

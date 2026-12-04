@@ -28,6 +28,23 @@ def room_surface():
         pygame.draw.line(surface, (44, 61, 70), (14, y), (385, y))
         for x in range(29 + (y // 16 % 2) * 18, 385, 36):
             pygame.draw.line(surface, (44, 61, 70), (x, y), (x, y + 15))
+    # A service trench runs down either side, outside the walking lane.
+    for x in (16, 370):
+        surface.fill((18, 31, 41), (x, 96, 14, 160))
+        surface.fill(EDGE, (x + 2, 98, 1, 156))
+        for y in range(102, 252, 10):
+            surface.fill(METAL, (x + 4, y, 8, 2))
+    # Buried conduits tie the three physical consoles into the back wall.
+    for x, bend in ((71, 126), (329, 275)):
+        pygame.draw.lines(surface, (16, 29, 39), False, [(x, 86), (x, 67), (bend, 67), (bend, 56), (200, 56)], 5)
+        pygame.draw.lines(surface, EDGE, False, [(x, 86), (x, 67), (bend, 67), (bend, 56), (200, 56)])
+    for x in (36, 307):
+        bay = pygame.Rect(x, 34, 58, 23)
+        surface.fill((23, 36, 45), bay)
+        pygame.draw.rect(surface, METAL, bay, 1)
+        for offset in (5, 12, 19, 26, 33, 40, 47):
+            surface.fill((40, 59, 68), (x + offset, 39, 3, 13))
+        surface.fill((110, 135, 115), (bay.right - 7, bay.top + 4, 3, 2))
     pygame.draw.rect(surface, METAL, (13, 22, 374, 259), 2)
     pygame.draw.line(surface, EDGE, (13, 91), (386, 91))
     for x in (19, 120, 251, 373):
@@ -44,6 +61,10 @@ def room_surface():
         for y in range(rect.top + 9, rect.bottom - 8, 4):
             surface.fill((29, 51, 59), (rect.left + 8, y, rect.width - 16, 1))
         draw_text(surface, label, (rect.centerx, rect.bottom - 7), WHITE, anchor="center")
+    # Track marks toward the lower hatch frame the entry without revealing the map.
+    for x in (157, 239):
+        for y in range(234, 270, 7):
+            pygame.draw.line(surface, (90, 87, 67), (x, y), (x + 4, y + 3))
     surface.fill(METAL, DOOR)
     pygame.draw.rect(surface, EDGE, DOOR, 1)
     surface.fill(INK, DOOR.inflate(-12, -6))
