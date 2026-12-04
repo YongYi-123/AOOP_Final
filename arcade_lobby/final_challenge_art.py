@@ -119,8 +119,8 @@ def room_surface():
 
     draw_text(surface, "PROJECT NEON", (200, 8), AMBER, anchor="midtop")
     draw_text(surface, "CONTROL CHAMBER", (200, 29), WHITE, anchor="midtop")
-    _console(surface, PROJECTOR, "MAP PROJECTOR", (143, 109, 151))
-    _console(surface, TERMINAL, "RETURN CONTROL", (118, 159, 142))
+    _console(surface, PROJECTOR, "MEMORY PROJECTOR", (143, 109, 151))
+    _console(surface, TERMINAL, "SECURITY TERMINAL", (118, 159, 142))
     _console(surface, POWER, "POWER RELAY", (187, 135, 95))
     surface.fill(WOOD_LIGHT, DOOR)
     surface.fill((81, 46, 56), DOOR.inflate(-4, -4))

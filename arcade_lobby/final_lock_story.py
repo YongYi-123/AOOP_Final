@@ -45,8 +45,8 @@ EVIDENCE = {
     )),
 }
 
-POWER_FIELDS = (("FEED", ("A", "B", "C")), ("MOTOR", ("STOP", "FORWARD", "REVERSE")),
+POWER_FIELDS = (("FEED", ("B", "C", "A")), ("MOTOR", ("REVERSE", "STOP", "FORWARD")),
                 ("LOAD", ("CABINETS", "SCOREBOARD", "DOOR")))
-POWER_ANSWER = (2, 2, 2)
+POWER_ANSWER = (1, 0, 2)
 EVENTS = ("BOOT", "POWER CUT", "ANOMALY", "EVACUATION", "LOCKDOWN")
 TIMELINE_ANSWER = (0, 2, 4)

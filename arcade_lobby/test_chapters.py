@@ -155,7 +155,7 @@ class ChapterUnlockTests(Base):
         self.assertEqual(self.st(3).reasons, ("COMPLETE CHAPTER 02 FIRST",))
         self.m.handle("secret_item_found", CLAW)
         self.assertTrue(self.m.chapter_unlocked(3))
-        self.assertEqual(self.st(3).code, "available")
+        self.assertEqual(self.st(3).lock, Q.LOCK_ITEM)
         self.assertEqual(self.m.active.id, "ch3_secret_item")
 
     def test_the_finale_needs_all_six(self):
@@ -239,6 +239,8 @@ class EarningsTests(Base):
         self.assertEqual(self.st(2).code, "available")
         finish(self.m, 2)
         self.earn(30, 300)
+        self.assertEqual(self.st(3).lock, Q.LOCK_ITEM)
+        self.m.handle("secret_item_found", DUNGEON)
         self.assertEqual(self.st(3).code, "available")
 
     def test_both_milestones_must_be_reached(self):
@@ -250,6 +252,7 @@ class EarningsTests(Base):
         self.assertEqual(self.st(2).code, "available")
         finish(self.m, 2)
         self.earn(30, 299)
+        self.m.handle("secret_item_found", DUNGEON)
         self.assertEqual(self.st(3).reasons, ("EARN 300 TICKETS IN TOTAL (EARNED 299)",))
         self.p.add_tickets(1)
         self.assertEqual(self.st(3).code, "available")
