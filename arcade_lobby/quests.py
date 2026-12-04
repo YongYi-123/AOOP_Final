@@ -144,7 +144,7 @@ def canonical_item(key):
 
 
 MEMORY_FRAGMENTS = {"trial_01": "memory_fragment_01",      # a trial's first completion unseals its Memory Fragment (a story flag, kept once)
-                    "trial_02": "memory_fragment_02"}
+                    "trial_02": "memory_fragment_02", "trial_03": "memory_fragment_03"}
 TRIAL_NOTES = ("trial01_intro", "trial01_breakout",          # quiet flags a trial scene keeps for itself (its opening has played)
                "trial02_intro", "trial02_founder")
 TRIAL_PROGRESS = "trial_progress"   # stats[TRIAL_PROGRESS][trial id]: a trial's own checkpoints (Trial 02: registration, rounds won)
@@ -239,7 +239,8 @@ class TrialDef:
 TRIALS = (
     TrialDef("trial_01", 1, "THE GOLDEN AGE", 1, needs_items=((SECRET_ITEM_RETRO_RACER, "REVERSE GEAR (SECRET ITEM 01)"),)),
     TrialDef("trial_02", 2, "THE UNBEATEN RECORD", 2),
-    TrialDef("trial_03", 3, "THE FINAL CHALLENGE", 3),
+    TrialDef("trial_03", 3, "THE FINAL LOCK", 3,
+             needs_items=((SECRET_ITEM_DUNGEON, "GREY PIXEL (SECRET ITEM 03)"),)),
 )
 TRIALS_BY_ID = {t.id: t for t in TRIALS}
 
