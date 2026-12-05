@@ -85,6 +85,27 @@ class Game:
         self.hub.story.opening_enabled = from_menu if opening is None else opening
         self.hub.start(replace=from_menu)
 
+    def return_to_title(self):
+        """Leave the arcade for the title screen: the profile stays exactly as it is (saved on every change), and choosing
+        it again later lands in the same arcade. A game started with one fixed profile has no title screen: it closes."""
+        if self.profiles is None or self.session is None:
+            self.quit()
+            return False
+        from menus import TitleScene
+
+        def teardown():
+            if self.hub is not None:
+                self.hub.close()
+            self.hub, self.session = None, None
+            self.audio.switch("lobby")
+
+        profile = self.profile
+        try:
+            self.profiles.save_profile(profile)
+        except Exception:                                  # (the profile was already saved by its own autosave)
+            pass
+        return self.scenes.reset(TitleScene(self, self.startup), after=teardown)
+
     def _room_debug_key(self, key):
         """True if the room on top will use `key` as a --debug helper this frame (so it is not also a volume key)."""
         takes = getattr(self.scenes.current, "takes_debug_key", None)
