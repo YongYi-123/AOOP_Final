@@ -331,12 +331,33 @@ class PrizePlazaScene(BaseRoomScene):
     # ------------------------------------------------------------ Mochi
     def update_room(self, dt):
         self.mochi.update(dt, self.players)
+        self._postgame_talk(dt)
+
+    @property
+    def mochi_away(self):
+        """Mochi is at HOME's entrance (THE LOST SIGNAL, stages 3-4); her counter is empty for that while."""
+        return self.hub.story.manager.finale_stage in (3, 4)
+
+    _mochi_talk = 12.0
+    _mochi_lines = 0
+
+    def _postgame_talk(self, dt):
+        """Once the arcade is open Mochi grumbles about business now and then (a speech bubble, nothing else changes)."""
+        if not self.hub.story.manager.arcade_reopened or self.mochi_away:
+            return
+        self._mochi_talk -= dt
+        if self._mochi_talk <= 0:
+            from finale_script import MOCHI_POSTGAME
+            self.mochi.say(MOCHI_POSTGAME[self._mochi_lines % len(MOCHI_POSTGAME)])
+            self._mochi_lines += 1
+            self._mochi_talk = 22.0
 
     def drawables(self):
-        return super().drawables() + [self.mochi]
+        return super().drawables() + ([] if self.mochi_away else [self.mochi])
 
     def draw_room_overlay(self, surf):
-        self.mochi.draw_bubble(surf)
+        if not self.mochi_away:
+            self.mochi.draw_bubble(surf)
 
     # ------------------------------------------------------------ prize counter
     def open_prize_counter(self):

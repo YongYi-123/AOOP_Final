@@ -13,6 +13,7 @@ from daily_ui import DailyBonusPopup
 from decorations import (CAT_BED, NEON_SIGN, PLANT, RUG, TABLE_DECOR, WALL_POSTER,
                          DecorationSlot, HomeDecorationManager, default_catalog)
 from collection_ui import CollectionScene
+from finale_flow import EntranceDoor, FinaleMochi
 from decor_ui import DecorationScene
 from gfx import radial_glow, scale_color
 from home_stations import CollectionStation, DecorStation, WardrobeStation
@@ -26,6 +27,7 @@ from stations import build_daily_board
 from wardrobe_ui import WardrobeScene
 
 WINDOW = pygame.Rect(24, 7, 38, 31)
+_warm_cache = {}
 
 # Where decorations can go (see decorations.py). Flat things give their
 # top-left; plants, table items and cat beds give the point they stand on.
@@ -132,6 +134,10 @@ class HomeRoomScene(BaseRoomScene):
             CollectionStation(self.profile),
             self.make_miao(),
         ]
+        self.entrance = EntranceDoor(self)         # the main entrance (THE LOST SIGNAL): shut until the finale opens it
+        self.finale_mochi = FinaleMochi(self)      # Mochi, waiting there once Miao has remembered Kevin
+        self.furniture += [self.entrance, self.finale_mochi]
+        self._hidden_cat = None
         return self.furniture + self.decorations.props
 
     def _decorations_changed(self):
@@ -172,12 +178,37 @@ class HomeRoomScene(BaseRoomScene):
     # ------------------------------------------------------------ per frame
     def update_room(self, dt):
         self.decorations.update(dt)
+        self._sync_finale_cast()
 
     def draw_under_sprites(self, surf):
         self.decorations.draw_flat(surf)
 
     def draw_room_overlay(self, surf):
         self.decorations.draw_neon(surf)
+        self.entrance.draw_light(surf)
+        if self.hub.story.manager.arcade_reopened or self.entrance.open_amount > 0:
+            surf.blit(self._warm_wash(), (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+
+    @staticmethod
+    def _warm_wash():
+        """A faint warm amber over the whole lounge once the arcade is open (additive; the room stays itself)."""
+        img = _warm_cache.get("wash")
+        if img is None:
+            img = _warm_cache["wash"] = pygame.Surface((VIEW_W, VIEW_H))
+            img.fill((20, 11, 3))
+        return img
+
+    def _sync_finale_cast(self):
+        """While Mochi waits at the entrance (stages 3 and 4) the sleeping HOME cat of the same name is put away: there is
+        only one Mochi. She is back on her bed once the doors are open."""
+        waiting = self.hub.story.manager.finale_stage in (3, 4) or self.finale_mochi.force
+        cat = self.cats.get("mochi")
+        if waiting and cat is not None:
+            self.cats.cats.remove(cat)
+            self._hidden_cat = cat
+        elif not waiting and self._hidden_cat is not None:
+            self.cats.cats.append(self._hidden_cat)
+            self._hidden_cat = None
 
     # ------------------------------------------------------------ personal stations
     def open_wardrobe(self):
