@@ -28,6 +28,7 @@ from unbeaten_scene import TournamentHallScene
 from gfx import scale_color
 from menu_kit import MenuScene
 from quest_ui import _door_icon, _gem_icon
+import finale_script as FS
 from quests import (CHAPTERS, FINAL_CHAPTER_TITLE, LOCK_CHAPTER, LOCK_EARNINGS, SECRET_ITEMS_NEEDED, SECRET_TRIALS_NEEDED,
                     TRIALS, exit_status, trial_status)
 from settings import VIEW_H, VIEW_W, Col
@@ -103,8 +104,28 @@ class LegacyTerminalScene(MenuScene):
 
     # ------------------------------------------------------------ data (the real thing, read every time)
     @property
+    def row_count(self):
+        """The three Secret Trials, plus THE LOST SIGNAL once all six secrets are done (the finale's own row)."""
+        return len(TRIALS) + (1 if self.manager.finale_unlocked else 0)
+
+    @property
+    def row_h(self):
+        """Row height: three rows have room to breathe, four (THE LOST SIGNAL added) are packed a little closer."""
+        return ROW_H if self.row_count == len(TRIALS) else 14
+
+    @property
+    def on_finale_row(self):
+        return self.index >= len(TRIALS)
+
+    @property
     def trial(self):
-        return TRIALS[self.index]
+        return TRIALS[min(self.index, len(TRIALS) - 1)]
+
+    def finale_status(self):
+        """(short status, colour) of THE LOST SIGNAL row, from the saved finale stage."""
+        stage = self.manager.finale_stage
+        return {1: ("READY", CYAN), 2: ("MESSAGE WAITING", YELLOW), 3: ("RESTORED", GREEN), 4: ("RESTORED", GREEN),
+                5: ("COMPLETE", GREEN)}.get(stage, ("LOCKED", SOFT_MAGENTA))
 
     def status(self, trial=None):
         return trial_status(self.manager, self.profile, trial or self.trial)
@@ -134,16 +155,20 @@ class LegacyTerminalScene(MenuScene):
             self.play("cancel")
             self.close()
         elif action in ("up", "left"):
-            self.index = (self.index - 1) % len(TRIALS)
+            self.index = (self.index - 1) % self.row_count
             self.play("vend_select")
         elif action in ("down", "right"):
-            self.index = (self.index + 1) % len(TRIALS)
+            self.index = (self.index + 1) % self.row_count
             self.play("vend_select")
         elif action == "interact":
             self.select()
 
     def select(self):
         """Choose the highlighted trial. Never charges, never records progress."""
+        if self.on_finale_row:
+            from finale_terminal import LostSignalTerminal
+            self.game.scenes.push(LostSignalTerminal(self.game, self.owner))
+            return
         trial, status = self.trial, self.status()
         n = f"{trial.number:02d}"
         if status.code == "done" and trial.id in TRIAL_SCENES:
@@ -192,7 +217,7 @@ class LegacyTerminalScene(MenuScene):
         if shown > 4:
             self._counters(surf)
             self._list(surf)
-            self._detail(surf)
+            self._finale_detail(surf) if self.on_finale_row else self._detail(surf)
             self._footer(surf)
         if self.notice is not None:
             self._card(surf)
@@ -238,14 +263,18 @@ class LegacyTerminalScene(MenuScene):
                 surf.blit(icon(k), (x + k * 19, y + 11))
 
     def _list(self, surf):
-        for i, trial in enumerate(TRIALS):
+        rows = list(TRIALS) + ([None] if self.manager.finale_unlocked else [])
+        for i, trial in enumerate(rows):
+            if trial is None:                                           # THE LOST SIGNAL (the final option)
+                self._finale_row(surf, i)
+                continue
             st = self.status(trial)
-            y = ROW_Y + i * ROW_H
+            y = ROW_Y + i * self.row_h
             selected = i == self.index
             if selected:
-                bar = pygame.Surface((VIEW_W - 32, ROW_H - 2), pygame.SRCALPHA)
+                bar = pygame.Surface((VIEW_W - 32, self.row_h - 2), pygame.SRCALPHA)
                 bar.fill((*CYAN, 38))
-                bar.fill((*CYAN, 170), (0, 0, 2, ROW_H - 2))
+                bar.fill((*CYAN, 170), (0, 0, 2, self.row_h - 2))
                 surf.blit(bar, (16, y - 2))
                 if int(self.time * 4) % 4 != 3:
                     draw_text(surf, ">", (22, y + 1), Col.YELLOW)
@@ -253,6 +282,51 @@ class LegacyTerminalScene(MenuScene):
             draw_text(surf, f"[{trial.number:02d}] {trial.title}", (34, y + 1), name_color)
             color = YELLOW if st.lock == LOCK_EARNINGS else {"done": GREEN, "available": CYAN, "locked": SOFT_MAGENTA}[st.code]
             draw_text(surf, f"STATUS: {st.short}", (VIEW_W - 22, y + 1), color, anchor="topright")
+
+    def _finale_row(self, surf, i):
+        y = ROW_Y + i * self.row_h
+        if i == self.index:
+            bar = pygame.Surface((VIEW_W - 32, self.row_h - 2), pygame.SRCALPHA)
+            bar.fill((*Col.YELLOW, 40))
+            bar.fill((*Col.YELLOW, 190), (0, 0, 2, self.row_h - 2))
+            surf.blit(bar, (16, y - 2))
+            if int(self.time * 4) % 4 != 3:
+                draw_text(surf, ">", (22, y + 1), Col.YELLOW)
+        pulse = 0.75 + 0.25 * abs(((self.time * 1.4) % 2) - 1)
+        draw_text(surf, f"[04] {FS.TERMINAL_OPTION}", (34, y + 1), scale_color(Col.YELLOW, pulse), glow=scale_color(Col.YELLOW, 0.3))
+        text, color = self.finale_status()
+        draw_text(surf, f"STATUS: {text}", (VIEW_W - 22, y + 1), color, anchor="topright")
+
+    def finale_rows(self):
+        """What the detail panel says about THE LOST SIGNAL: [(text, ok or None)]."""
+        m = self.manager
+        rows = [(f"SECRET ARTIFACTS ........ {m.secret_items}/3", m.secret_items >= 3),
+                (f"MEMORY FRAGMENTS ........ {m.memory_fragments}/3", m.memory_fragments >= 3),
+                ("HUMAN CONSENT ....... VERIFIED", True)]
+        stage = m.finale_stage
+        if stage == 1:
+            rows.append((f"[{self.confirm_label}] OPEN THE RESTORATION INTERFACE.", None))
+        elif stage == 2:
+            rows.append(("CORE IS BACK. ONE ARCHIVED MESSAGE IS WAITING.", None))
+        elif stage in (3, 4):
+            rows.append(("CORE IS RESTORED. THE DOORS ARE WAITING.", None))
+        else:
+            rows.append(("THE ARCADE IS OPEN. CORE IS LISTENING.", None))
+        return rows
+
+    def _finale_detail(self, surf):
+        surf.blit(solid_panel(DETAIL.w, DETAIL.h, scale_color(Col.YELLOW, 0.7), None, 235), DETAIL.topleft)
+        x, y = DETAIL.x + 8, DETAIL.y + 7
+        draw_text(surf, f"FINAL CHAPTER  {FS.TERMINAL_OPTION}", (x, y), Col.YELLOW)
+        text, color = self.finale_status()
+        draw_text(surf, text, (DETAIL.right - 8, y), color, anchor="topright")
+        y += 13
+        for text, ok in self.finale_rows():
+            if ok is None:
+                draw_text(surf, text, (x, y + 1), GREEN)
+            else:
+                self._requirement(surf, x, y, text, ok)
+            y += 11
 
     def detail_rows(self, trial=None):
         """What the detail panel says about `trial`: [(text, ok or None, extra)]. ok None is a plain line. Never names a
@@ -319,7 +393,8 @@ class LegacyTerminalScene(MenuScene):
         if not unlocked:
             draw_text(surf, "  /  ".join(reasons), (18, y + 11), scale_color(Col.TEXT_MUTED, 0.85))
         else:
-            draw_text(surf, "FINAL CHAPTER OPEN. THE REOPENING ITSELF IS NOT BUILT YET.", (18, y + 11), scale_color(Col.TEXT_MUTED, 0.85))
+            draw_text(surf, "FINAL CHAPTER OPEN. THE LOST SIGNAL IS WAITING." if self.manager.finale_stage < 5
+                      else "THE ARCADE IS OPEN. EXIT RESTRICTIONS REMOVED.", (18, y + 11), scale_color(Col.TEXT_MUTED, 0.85))
         key = self.confirm_label
         draw_text(surf, f"[{key}] SELECT      [ESC] BACK", (VIEW_W // 2, VIEW_H - 26), scale_color(CYAN, 0.9), anchor="midtop")
 
