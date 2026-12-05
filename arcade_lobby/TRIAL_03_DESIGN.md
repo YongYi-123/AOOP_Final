@@ -13,3 +13,7 @@ Use **E / Enter** to interact, arrows to change panel selections, **Tab** to rev
 ## Playtest
 
 From the repository root, run `python arcade_lobby/play_trial03.py` to open Legacy Terminal with Trial 03 selected. Add `--vending` to start at VEND-O-MATIC and enter **↑ ↑ ↓ ↓ ← → ← → B A** before selecting Trial 03. Both modes use a disposable profile.
+
+## After Trial 03
+
+Trial 03's HUMAN CONSENT (Memory Fragment 03) is the last prerequisite of the finale, THE LOST SIGNAL (Legacy Terminal row 04). The finale reuses this trial's art for the THE CHOICE flashback and adds no requirement to Trial 03 itself. See `FINALE_IMPLEMENTATION_REPORT.md`.

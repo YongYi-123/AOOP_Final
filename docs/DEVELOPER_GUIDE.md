@@ -181,8 +181,10 @@ The hub's own small games (Lucky Corner: `chance_scene`, `neon21_scene`, `coin_p
 * Trial rooms are scenes opened from `legacy_terminal.py`: Trial 01 is `golden_age_scene.py` and Trial 02 is
   `unbeaten_scene.py`. Each has a rules module, a content module (text), an art module, a UI module and a `*_testing.py`
   driver for tests. Completing a trial dispatches `secret_trial_done` once and unseals its Memory Fragment flag.
-* Content that is **not built yet**: Trial 03 and the final "reopen the arcade" event. Their quests exist as data
-  but nothing fires them.
+* The finale, THE LOST SIGNAL, lives in `finale_script.py` (all text), `finale_art.py` (art), `finale_scene.py`
+  (generator-driven cinematics: `LostSignalScene`, `ReopeningScene`, `EndingScene`, `ChoiceScene`), `finale_terminal.py`
+  (restoration page), `finale_flow.py` (HOME entrance, Mochi, `FinaleDirector`) and `visitors.py` (post-game crowd). Progress
+  is `QuestManager.finale_stage`, derived from story flags (`FINALE_STEPS`, `finale_reopened`). No boss, no combat.
 * Treat every hidden interaction, flag and asset as intentional. Before removing something that looks unused, search
   for its string id. Many are reached only through story flags, `getattr` dispatch or the other packages.
 
@@ -225,6 +227,7 @@ checked by running `verify_main_story.py`.
 | `arcade_lobby/test_save_lock.py` | a second copy of the game cannot open the same save folder |
 | `arcade_lobby/test_rewards.py` | `RewardService`, `PlaySession` pay-once / refund-once, the room's settlement |
 | `arcade_lobby/test_chapters.py` | chapter order, Secret Item and trial gating |
+| `arcade_lobby/test_finale.py` | finale unlock, script order, skip prompt, milestones, HOME talk, entrance and reopening, credits, visitors, post-game lines, exit to title, save/reload |
 | `arcade_lobby/test_lifetime_earnings.py` | the lifetime counters that open trials (spending never relocks) |
 | `arcade_lobby/test_scene_wipe.py` | the scene stack and its transition |
 | `arcade_lobby/test_maze45_secret.py` | the Dungeon Maze's Secret Item 03 reaches the story once |
