@@ -44,6 +44,7 @@ class FinalChallengeScene(BaseScene):
         self.panel = None
         self.dialogue = None
         self.message = ""
+        self.resume = None
         self.cursor = self.page = self.tick = self.offset = 0
         self.verdict = [1, 0]
         self.route = [0, 0, 0]
@@ -172,6 +173,16 @@ class FinalChallengeScene(BaseScene):
     def open(self, panel, message=""):
         self.stop()
         self.panel, self.message, self.cursor = panel, message, 0
+        self.resume = None
+
+    def close_panel(self):
+        """ESC: close the panel. The evidence notes opened from a puzzle (TAB) return to that puzzle, as in Trial 02."""
+        resume, self.resume = self.resume, None
+        if self.panel == "notes" and resume:
+            self.panel, self.cursor = resume
+            self.message = ""
+        else:
+            self.panel = None
 
     def inspect(self, key):
         self.remember(key)
@@ -333,10 +344,12 @@ class FinalChallengeScene(BaseScene):
             return
         action = nav(event)
         if action == "back":
-            self.panel = None
+            self.close_panel()
         elif event.key == pygame.K_TAB and self.panel != "notes":
+            resume = (self.panel, self.cursor) if self.panel in ("sync", "verdict", "route") else None
             self.page = 0
             self.open("notes")
+            self.resume = resume            # ESC from the notes goes back to the puzzle they were opened from
         elif self.panel == "notes" and action in ("left", "right"):
             self.page = (self.page + (-1 if action == "left" else 1)) % max(len(self.clues), 1)
         elif self.panel == "sync":

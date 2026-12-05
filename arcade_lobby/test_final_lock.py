@@ -179,6 +179,35 @@ class FinalLockTests(unittest.TestCase):
         self.assertFalse(wait_for(FinalChallengeScene).progress)
 
 
+    def test_evidence_notes_return_to_the_puzzle_they_were_opened_from(self):
+        game = build_preview()
+        self.addCleanup(game.quit)
+        game.scenes.current.select()
+        for _ in range(60):
+            game.step([], 1 / 60)
+        room = game.scenes.current
+        room.dialogue = None
+
+        def tap(key):
+            game.step([pygame.event.Event(pygame.KEYDOWN, key=key, mod=0),
+                       pygame.event.Event(pygame.KEYUP, key=key)], 1 / 60)
+
+        room.mark("foyer_seen")
+        room.remember("camera")
+        room.open("sync")
+        tap(pygame.K_RIGHT)
+        tap(pygame.K_UP)
+        tap(pygame.K_TAB)
+        self.assertEqual(room.panel, "notes")
+        tap(pygame.K_ESCAPE)
+        self.assertEqual(room.panel, "sync")
+        self.assertEqual((room.tick, room.offset), (1, 1))
+        tap(pygame.K_ESCAPE)
+        self.assertIsNone(room.panel)
+        room.open("notes")                  # notes opened from the world still close to the world
+        tap(pygame.K_ESCAPE)
+        self.assertIsNone(room.panel)
+
     def test_walk_cannot_cross_furniture_from_either_side(self):
         game = build_preview()
         self.addCleanup(game.quit)
