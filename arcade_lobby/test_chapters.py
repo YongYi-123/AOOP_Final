@@ -445,7 +445,7 @@ class DisplayTests(unittest.TestCase):
         self.assertIn("Chapter 02: The Forgotten Games", texts)
         self.assertIn("CHAPTERS", texts)
         self.assertEqual(log.chapter_rows(), [("01", "THE GOLDEN AGE", "DONE"), ("02", "THE FORGOTTEN GAMES", "NOW"),
-                                              ("03", "THE FINAL CHALLENGE", "LOCKED"), ("FIN", "REOPEN THE ARCADE", "LOCKED")])
+                                              ("03", "THE FINAL CHALLENGE", "LOCKED"), ("FIN", "THE LOST SIGNAL", "LOCKED")])
 
     def test_the_quest_log_shows_the_earnings_a_trial_step_asks_for(self):
         self.m.handle("vending_secret")
