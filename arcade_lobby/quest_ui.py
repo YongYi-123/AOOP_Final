@@ -16,7 +16,7 @@ from font import get_font
 from gfx import scale_color
 from hud import _ticket_icon, _token_icon
 from miao_meow import miao_frame
-from quests import (CH2_SYMBOLS, CHAPTERS, FINAL_CHAPTER_TITLE, SECRET_ITEM_CLAW, SECRET_ITEMS_NEEDED,
+from quests import (CH2_SYMBOLS, CHAPTERS, FINAL_CHAPTER_TITLE, SECRET_ITEM_CLAW, SECRET_ITEMS, SECRET_ITEMS_NEEDED,
                     SECRET_TRIALS_NEEDED, objective_text)
 from symbol_art import symbol_image
 from settings import BACK_KEYS, Col, VIEW_H, VIEW_W
@@ -389,7 +389,14 @@ class QuestLogUI:
     @property
     def pages(self):
         """The page names, in order."""
-        return ("OVERVIEW", "CHAPTER 02") if self.manager.chapter_two_open else ("OVERVIEW",)
+        pages = ["OVERVIEW"]
+        if self.manager.chapter_two_open:
+            pages.append("CHAPTER 02")
+        if self.manager.secret_items:
+            pages.append("SECRET ITEMS")
+        if self.manager.memory_fragments:
+            pages.append("MEMORIES")
+        return tuple(pages)
 
     def handle_event(self, event):
         if self.closed or event.type != pygame.KEYDOWN:
@@ -427,6 +434,12 @@ class QuestLogUI:
         if self.pages[self.page] == "CHAPTER 02":
             self._symbols_page(surf, x, y, w, h)
             return
+        if self.pages[self.page] == "SECRET ITEMS":
+            self._items_page(surf, x, y, w, h)
+            return
+        if self.pages[self.page] == "MEMORIES":
+            self._memories_page(surf, x, y, w, h)
+            return
         q = m.active
         lx = x + 14
 
@@ -460,6 +473,66 @@ class QuestLogUI:
         else:
             self._completed(surf, lx, y + 122)
         self._right(surf, x, y, w, h)
+
+    ITEM_TEXT = {"retro_racer_reverse_gear": "A little gear that only turns the other way.",
+                 "claw_secret_reward": "A shining golden cat from the old claw machine. It waited a very long time for you.",
+                 "dungeon_grey_pixel": "One grey pixel from the deepest maze. Smaller than it looks."}
+
+    def item_rows(self):
+        """[(slot, name, description or None)] for the SECRET ITEMS page. Story items: they can be read here, never used,
+        sold or spent (the Golden Cat Plushie is also in the bag, where it is a collectible)."""
+        out = []
+        for item in SECRET_ITEMS:
+            found = self.manager.has_secret_item(item.key)
+            name = "GOLDEN CAT PLUSHIE" if item.key == "claw_secret_reward" else item.name
+            out.append((item.slot, name if found else "???", self.ITEM_TEXT.get(item.key, "") if found else None))
+        return out
+
+    def _items_page(self, surf, x, y, w, h):
+        m = self.manager
+        lx = x + 20
+        draw_text(surf, "SECRET ITEMS", (lx, y + 36), Col.YELLOW, glow=scale_color(Col.YELLOW, 0.3))
+        draw_text(surf, f"{m.secret_items}/{SECRET_ITEMS_NEEDED}", (x + w - 20, y + 36),
+                  Col.GREEN if m.secret_items == SECRET_ITEMS_NEEDED else Col.YELLOW, anchor="topright")
+        for i, (slot, name, text) in enumerate(self.item_rows()):
+            row = pygame.Rect(lx, y + 54 + i * 44, w - 40, 40)
+            known = text is not None
+            pygame.draw.rect(surf, (14, 9, 34), row)
+            pygame.draw.rect(surf, scale_color(Col.CYAN if known else Col.TEXT_MUTED, 0.5), row, 1)
+            surf.blit(_gem_icon(i, known), (row.x + 6, row.y + 12))
+            draw_text(surf, f"{slot:02d}  {name}", (row.x + 30, row.y + 6), Col.TEXT if known else scale_color(Col.TEXT_MUTED, 0.8))
+            for k, line in enumerate(wrap_text(text or "NOT FOUND YET.", row.w - 40)[:2]):
+                draw_text(surf, line, (row.x + 30, row.y + 18 + k * 10), scale_color(Col.TEXT_MUTED, 0.95))
+        draw_text(surf, "STORY ITEMS: READ THEM HERE. THEY CANNOT BE USED, SOLD OR SPENT.", (x + w // 2, y + h - 52),
+                  scale_color(Col.TEXT_MUTED, 0.9), anchor="midtop")
+        r = _key_chip(surf, "Q", (x + w // 2 - 54, y + h - 20), Col.CYAN)
+        draw_text(surf, "/ ESC   CLOSE", (r.right + 5, y + h - 18), Col.TEXT_MUTED)
+
+    def memory_rows(self):
+        """[(number, title, [summary lines] or None)] for the MEMORIES page: only a Memory Fragment that is kept shows its
+        story (THE DREAM / THE JOY / THE CHOICE); the others stay ???. Nothing here is an item or can be spent."""
+        from finale_script import FRAGMENTS
+        return [(f["number"], f["title"], f["summary"] if self.manager.has_memory_fragment(f["id"]) else None) for f in FRAGMENTS]
+
+    def _memories_page(self, surf, x, y, w, h):
+        m = self.manager
+        lx = x + 20
+        draw_text(surf, "MEMORY FRAGMENTS", (lx, y + 36), Col.YELLOW, glow=scale_color(Col.YELLOW, 0.3))
+        draw_text(surf, f"{m.memory_fragments}/3", (x + w - 20, y + 36), Col.GREEN if m.memory_fragments == 3 else Col.YELLOW,
+                  anchor="topright")
+        for i, (number, title, summary) in enumerate(self.memory_rows()):
+            row = pygame.Rect(lx, y + 54 + i * 44, w - 40, 40)
+            known = summary is not None
+            pygame.draw.rect(surf, (14, 9, 34), row)
+            pygame.draw.rect(surf, scale_color(Col.CYAN if known else Col.TEXT_MUTED, 0.5), row, 1)
+            draw_text(surf, f"{number:02d}", (row.x + 8, row.y + 14), Col.YELLOW if known else scale_color(Col.TEXT_MUTED, 0.8), 2)
+            draw_text(surf, title if known else "???", (row.x + 42, row.y + 5), Col.TEXT if known else scale_color(Col.TEXT_MUTED, 0.8))
+            for k, line in enumerate(summary or ("NOT RECOVERED YET.",)):
+                draw_text(surf, line, (row.x + 42, row.y + 17 + k * 10), scale_color(Col.TEXT_MUTED, 0.95))
+        draw_text(surf, "MEMORIES ARE KEPT, NOT COLLECTED. THEY CANNOT BE SPENT.", (x + w // 2, y + h - 52),
+                  scale_color(Col.TEXT_MUTED, 0.9), anchor="midtop")
+        r = _key_chip(surf, "Q", (x + w // 2 - 54, y + h - 20), Col.CYAN)
+        draw_text(surf, "/ ESC   CLOSE", (r.right + 5, y + h - 18), Col.TEXT_MUTED)
 
     def _symbols_page(self, surf, x, y, w, h):
         """CHAPTER 02  THE FORGOTTEN GAMES / RECOVERED SYMBOLS, I II III in that order whatever order they were found."""
@@ -512,7 +585,7 @@ class QuestLogUI:
             state = "DONE" if m.chapter_unlocked(ch.number) and m.chapter_complete(ch.number) else \
                 "NOW" if m.chapter_unlocked(ch.number) else "LOCKED"
             rows.append((f"{ch.number:02d}", ch.title, state))
-        rows.append(("FIN", FINAL_CHAPTER_TITLE, "NOW" if m.finale_unlocked else "LOCKED"))
+        rows.append(("FIN", FINAL_CHAPTER_TITLE, "DONE" if m.finale_stage >= 5 else "NOW" if m.finale_unlocked else "LOCKED"))
         return rows
 
     def _chapters(self, surf, lx, top):
