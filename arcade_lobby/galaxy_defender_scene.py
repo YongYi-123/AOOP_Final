@@ -65,9 +65,10 @@ class GalaxyDefenderScene(MinigameScene):
         if self.leaving:
             return
         move = self.input.axis("left", "right")
-        self.clue.sync(self.galaxy)
+        self.clue.sync(self.galaxy, self.galaxy.run)
         self.galaxy.update(dt, move, self.input.held("item"))
-        self.clue.sync(self.galaxy)
+        self.clue.sync(self.galaxy, self.galaxy.run,
+                       finished=self.galaxy.run.over)
 
     def draw(self, surface):
         self.galaxy.draw(surface)

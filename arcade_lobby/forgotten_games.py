@@ -81,12 +81,18 @@ class ClueLink:
     def __init__(self, scene, clue):
         assert clue in CH2_CLUES
         self.scene, self.clue = scene, clue
+        self._challenge = None
+        self._reported = False
+        self._advanced = False
 
     def manager(self):
         return story_manager(self.scene.game)
 
-    def sync(self, target):
+    def sync(self, target, challenge=None, finished=False):
         m = self.manager()
+        if challenge is not None and challenge is not self._challenge:
+            self._challenge = challenge
+            self._reported = self._advanced = False
         target.secret_enabled = bool(m is not None and m.chapter_two_open)
         target.secret_ready = bool(m is not None and m.clue_due(self.clue))
         if hasattr(target, "secret_found"):
@@ -98,7 +104,23 @@ class ClueLink:
                 continue
             players = getattr(self.scene, "players", None)
             owner = players[0] if players else self.scene.game.session.primary
+            before = m.clue_found(self.clue), m.clue_due(self.clue), m.clue_tries(self.clue)
             self.scene.game.session.dispatch(GameEvent(event, owner.player_id, key=self.clue))
+            found, due, count = m.clue_found(self.clue), m.clue_due(self.clue), m.clue_tries(self.clue)
+            if found and not before[0]:
+                feedback = "SYMBOL RECOVERED"
+            elif due and not before[1]:
+                feedback = "NEW CLUE TO EXPLORE"
+            elif count > before[2] and not due:
+                feedback = "QUALIFYING ATTEMPT COUNTED"
+            else:
+                continue
+            self._advanced = True
+            m.note_clue_challenge(self.clue, feedback)
+        if m is not None and finished and not self._reported:
+            self._reported = True
+            if not self._advanced:
+                m.note_clue_challenge(self.clue, "NO NEW STORY PROGRESS")
 
 
 # ------------------------------------------------------------------ 3. Miao Meow (told once, in the hub)
