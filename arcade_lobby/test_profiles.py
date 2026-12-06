@@ -507,6 +507,25 @@ class StartupFlowTests(FlowTest):
         self.assertFalse(self.game.running)
         self.assertEqual(self.manager().load_profile(profile.profile_id).tokens, profile.tokens)
 
+    def test_failed_save_follows_player_to_another_room_until_retry(self):
+        self.start(["Alice"])
+        self.go(pygame.K_RETURN, pygame.K_RETURN)
+        profile = self.game.profile
+        home = self.game.hub.room("home")
+        tokens_before = profile.tokens
+        with mock.patch("player_profile.write_json_atomic", side_effect=OSError("disk full")):
+            profile.add_tokens(6)
+            self.assertTrue(self.game.hub.travel(home, home.exits[0]))
+            self.settle()
+            self.assertNotEqual(self.scene, home)
+            self.assertTrue(profile.save_failed)
+            self.assertEqual(self.manager().load_profile(profile.profile_id).tokens, tokens_before)
+            self.press(pygame.K_F12)
+            self.assertTrue(profile.save_failed)
+        self.press(pygame.K_F12)
+        self.assertFalse(profile.save_failed)
+        self.assertEqual(self.manager().load_profile(profile.profile_id).tokens, tokens_before + 6)
+
     def test_exit_settlement_can_retry_its_save_without_settling_twice(self):
         self.start(["Alice"])
         self.go(pygame.K_RETURN, pygame.K_RETURN)

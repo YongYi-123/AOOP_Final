@@ -254,6 +254,21 @@ class ChapterTwoGuidanceTests(Base):
         self.assertEqual(self.m.next_clue(), "galaxy")
         self.assertEqual(self.m.last_clue_challenge, ("maze", "SYMBOL RECOVERED"))
 
+    def test_every_cabinet_releases_its_clue_on_attempt_twelve(self):
+        for clue in Q.CH2_CLUES:
+            with self.subTest(clue=clue):
+                self.link = ClueLink(self.link.scene, clue)
+                for count in range(12):
+                    self.assertEqual(self.m.clue_tries(clue), count)
+                    self.assertFalse(self.m.clue_due(clue))
+                    self.challenge("try")
+                self.assertTrue(self.m.clue_due(clue))
+                self.assertEqual(self.m.last_clue_challenge, (clue, "NEW CLUE TO EXPLORE"))
+                self.challenge("found")
+                self.challenge("found")
+                self.assertTrue(self.m.clue_found(clue))
+        self.assertEqual(self.m.clues_found, 3)
+
     def test_miao_reveals_detailed_attempt_advice_after_a_challenge(self):
         self.assertIn("Arcade Floor", self.m.take_hint())
         self.assertIn("NEON CAT MAZE", self.m.take_hint())
