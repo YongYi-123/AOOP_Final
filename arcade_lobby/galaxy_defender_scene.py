@@ -72,6 +72,8 @@ class GalaxyDefenderScene(MinigameScene):
 
     def draw(self, surface):
         self.galaxy.draw(surface)
+        if self.galaxy.screen is Screen.OVER:
+            self.clue.draw_result_feedback(surface, 263)
 
     def get_result(self):
         """Idempotent: the same MiniGameResult however often it is asked for, and the record only grows."""

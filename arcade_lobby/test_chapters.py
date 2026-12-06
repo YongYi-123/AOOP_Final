@@ -286,6 +286,21 @@ class ChapterTwoGuidanceTests(Base):
             self.assertEqual(text, "QUALIFYING ATTEMPTS 11/12")
             self.assertLessEqual(x + get_font().size(text)[0], 352)
 
+    def test_result_feedback_is_scoped_to_the_attempt_and_new_clue_changes(self):
+        self.challenge()
+        self.assertIsNone(self.link.result_feedback)
+        for count in range(1, 12):
+            self.challenge("try")
+            self.assertEqual(self.link.result_feedback, f"VALID ATTEMPT  {count}/12")
+        self.challenge("try")
+        self.assertEqual(self.link.result_feedback, "NEW CLUE WAITING IN THIS CABINET")
+        self.challenge("try")
+        self.assertIsNone(self.link.result_feedback)
+        self.challenge("found")
+        self.assertEqual(self.link.result_feedback, "QUEST LOG UPDATED")
+        self.challenge("found")
+        self.assertIsNone(self.link.result_feedback)
+
     def test_miao_reveals_detailed_attempt_advice_after_a_challenge(self):
         self.assertIn("Arcade Floor", self.m.take_hint())
         self.assertIn("NEON CAT MAZE", self.m.take_hint())
