@@ -60,6 +60,8 @@ class ClawScene(BaseScene):
     music_id = "prize_plaza"            # the room's own theme carries on (the machine's sounds sit on top)
     own_audio = True                    # its keys make their own sounds (no generic confirm blip on E)
 
+    control_guide = "claw"
+
     def __init__(self, game, player=None, claw=None, rng=None):
         """player: the LocalPlayer at the cabinet - their profile pays and wins."""
         super().__init__(game)

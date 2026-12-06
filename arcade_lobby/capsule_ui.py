@@ -34,6 +34,8 @@ RARITY_ORDER = {COMMON: 0, UNCOMMON: 1, RARE: 2, EPIC: 3}
 
 
 class CapsuleScene(MenuScene):
+    control_guide = "capsule"
+
     def __init__(self, game, owner, kind, rng=None):
         super().__init__(game, owner)
         self.kind = kind

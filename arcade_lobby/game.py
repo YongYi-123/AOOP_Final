@@ -12,6 +12,7 @@ import sys
 import pygame
 
 from display import DisplayManager
+from cabinet_controls import CONTROL_GUIDE_KEY, GUIDES, CabinetControlsScene
 from audio_settings_ui import AudioSettingsScene, draw_debug_hud
 from audio_manager import DEFAULT_SFX, DUCK_PAUSED, AudioManager
 from game_clock import GameClock
@@ -180,6 +181,9 @@ class Game:
                         pass                                     # --debug: F5-F9 are the room's helpers, not volume
                     elif event.key == pygame.K_F10:
                         self.audio_hud = not self.audio_hud        # developer HUD: off by default, never pauses play
+                    elif event.key == CONTROL_GUIDE_KEY and not getattr(event, "repeat", False):
+                        if self._open_cabinet_controls():
+                            continue
                     elif event.key == pygame.K_F4:
                         self.open_audio_settings()
                         continue
@@ -255,6 +259,17 @@ class Game:
             if getattr(inner, "paused", False) is True or getattr(state, "name", "") == "PAUSED":
                 return DUCK_PAUSED
         return 1.0
+
+    def _open_cabinet_controls(self):
+        scene = self.scenes.current
+        guide = GUIDES.get(getattr(scene, "control_guide", None))
+        if not guide or self.scenes.transitioning:
+            return False
+        racer = getattr(scene, "racer", None)
+        if racer is not None:
+            racer.audio.engine(0, False)
+        self.scenes.push(CabinetControlsScene(self, scene, guide), fade=False)
+        return True
 
     def _draw_volume_toast(self):
         """A small readout of the music / effects volume, mute and the track playing, over the finished frame."""
