@@ -305,7 +305,7 @@ def corridor_surface():
         pygame.draw.lines(surface, (237, 185, 124), False,
                           [(195, y), (200, y + 4), (205, y)], 1)
     _draw_corridor_exit(surface)
-    label(surface, "SERVICE", 200, 25, WHITE)
+    label(surface, "SERVICE", 252, 25, WHITE)
     label(surface, "THE LAST ROW", 200, 8, AMBER)
     return surface
 
