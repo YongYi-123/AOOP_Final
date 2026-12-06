@@ -543,7 +543,7 @@ class QuestLogUI:
         found = m.clues_found
         draw_text(surf, f"{found}/{len(CH2_SYMBOLS)}", (x + w - 20, y + 52), Col.GREEN if found == len(CH2_SYMBOLS)
                   else Col.YELLOW, anchor="topright")
-        for i, (numeral, symbol, source) in enumerate(self.symbol_rows()):
+        for i, (numeral, symbol, _) in enumerate(self.symbol_rows()):
             row = pygame.Rect(lx, y + 66 + i * 34, w - 40, 30)
             known = symbol != "???"
             pygame.draw.rect(surf, (14, 9, 34), row)
@@ -557,11 +557,11 @@ class QuestLogUI:
                 surf.blit(image, image.get_rect(center=box.center))
             else:
                 draw_text(surf, "?", box.center, scale_color(Col.TEXT_MUTED, 0.7), anchor="center")
-            draw_text(surf, symbol, (box.right + 10, row.y + 6), Col.TEXT if known else scale_color(Col.TEXT_MUTED, 0.8))
             clue, _, _, game = CH2_SYMBOLS[i]
-            detail = source if known else m.clue_status(clue)
-            draw_text(surf, f"{game}  /  {detail}" if not known else detail,
-                      (box.right + 10, row.y + 17), Col.CYAN if m.clue_due(clue) else Col.TEXT_MUTED)
+            draw_text(surf, f"{symbol}  /  {game}", (box.right + 10, row.y + 6),
+                      Col.TEXT if known else Col.TEXT_MUTED)
+            draw_text(surf, m.clue_status(clue), (box.right + 10, row.y + 17),
+                      Col.CYAN if m.clue_due(clue) else Col.TEXT_MUTED)
         ty = y + 172
         if m.has_secret_item(SECRET_ITEM_CLAW):
             status, colour = "SECRET ITEM 02 FOUND", Col.GREEN

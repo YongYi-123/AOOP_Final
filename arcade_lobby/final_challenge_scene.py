@@ -16,7 +16,7 @@ TRIAL_ID = "trial_03"
 TITLE = "THE FINAL LOCK"
 PROGRESS_VERSION = 2
 CUE_POINTS = ((1.8, "confirm"), (6.5, "glitch"), (8.1, "vend_drop"))
-CHECKPOINTS = ("foyer_seen", "aligned", "service_seen", "deduced", "isolated", "released", "guarded")
+CHECKPOINTS = ("foyer_seen", "aligned", "service_seen", "deduced", "isolated", "released", "guarded", "consented")
 
 
 class FinalChallengeScene(BaseScene):
@@ -49,12 +49,18 @@ class FinalChallengeScene(BaseScene):
         self.verdict = [1, 0]
         self.route = [0, 0, 0]
         self.room = "hall"
-        self.room_backdrops = {"hall": art.hall_surface(), "service": art.service_surface()}
+        self.room_backdrops = {"hall": art.hall_surface(), "service": art.service_surface(),
+                               "corridor": art.corridor_surface()}
         self.room_fade = 0.0
         self.fade_overlay = pygame.Surface((400, 300))
         self.fade_overlay.fill(art.INK)
-        self.companions = {"hall": Companion((240, 204)), "service": Companion((283, 222))}
+        self.companions = {"hall": Companion((240, 204)), "service": Companion((283, 222)),
+                           "corridor": Companion((244, 224))}
         self.room_stations = {
+            "corridor": [
+                self.spot("last_row_photo", "LOOK AT OPENING NIGHT PHOTO", (169, 118, 23, 24),
+                          lambda: self.read_optional("last_row_photo")),
+            ],
             "hall": [
                 self.spot("snack", "READ POPCORN RECEIPT", (64, 151, 36, 25), lambda: self.read_optional("snack")),
                 self.spot("coat", "CHECK THE COAT POCKET", (132, 208, 66, 21), lambda: self.read_optional("coat")),
@@ -83,6 +89,7 @@ class FinalChallengeScene(BaseScene):
             pygame.Rect(12, 0, 376, 68), pygame.Rect(12, 286, 376, 14),
         ]
         self.room_solids = {
+            "corridor": art.CORRIDOR_SOLIDS,
             "hall": bounds + [art.HALL_STAGE, art.desk_bounds(art.HALL_DESK),
                               art.desk_bounds(art.HALL_REVIEW), art.HALL_COATS,
                               art.SERVICE_DOOR, pygame.Rect(302, 213, 75, 38),
@@ -116,7 +123,7 @@ class FinalChallengeScene(BaseScene):
         self.avatar.facing = facing
         self.avatar.stop()
         self.avatar.prompt.alpha = 0
-        self.room_fade = 0.25
+        self.room_fade = 0.20
         self.game.audio.play("circuit_click")
 
     def spot(self, key, prompt, area, action):
@@ -238,6 +245,8 @@ class FinalChallengeScene(BaseScene):
     def slot(self):
         if self.finished:
             self.open("notice", "EXIT CONTROL BELONGS TO THE PLAYER.")
+        elif "consented" in self.progress:
+            self.open("notice", "THE LAST ROW IS OPEN. FOLLOW THE LIGHTS.")
         elif self.verified:
             self.open("choice")
         elif "guarded" in self.progress:
@@ -297,7 +306,7 @@ class FinalChallengeScene(BaseScene):
             self.game.session.dispatch(GameEvent("secret_trial_done", self.owner.player_id, key=TRIAL_ID))
         self.manager.save_trial_progress(TRIAL_ID, {})
         self.finished = True
-        self.open(CompletePanel(first, number=3, title=TITLE))
+        self.open(CompletePanel(first, number=3, title=TITLE, return_label="BACK TO TERMINAL"))
 
     def handle_event(self, event):
         if event.type == pygame.WINDOWFOCUSLOST:
@@ -313,7 +322,8 @@ class FinalChallengeScene(BaseScene):
                 self.film_paused = not self.film_paused
             return
         if self.dialogue:
-            self.dialogue.handle_event(event)
+            if not getattr(event, "repeat", False):
+                self.dialogue.handle_event(event)
             if self.dialogue.closed:
                 self.dialogue = None
             return
@@ -365,10 +375,14 @@ class FinalChallengeScene(BaseScene):
         elif self.panel == "slot" and action == "ok":
             self.mark("guarded")
             self.open(None)
-            self.say(("MIAO MEOW", "I'll stay here. Go outside, then come back if you want to."))
+            self.say(("MIAO MEOW", "I'll stay here. Step past the gate, then come back if you want to."))
         elif self.panel == "choice":
             self.handle_choice(action)
         elif self.panel == "consent" and action == "ok":
+            self.mark("consented")
+            self.open(None)
+            self.say(("MIAO MEOW", "Come on. There is one more light Kevin always left on."))
+        elif self.panel == "farewell" and action == "ok":
             self.finish()
 
     def handle_sync(self, action):
@@ -423,16 +437,11 @@ class FinalChallengeScene(BaseScene):
         solids = self.room_solids[self.room]
         if in_service and "guarded" not in self.progress:
             solids = [*solids, art.PORTAL]
+        previous_y = self.avatar.y
         self.avatar.update(dt, (0, 0) if modal else self.controls.direction(self.avatar.held), solids)
-        if in_service and "guarded" in self.progress and not modal and not self.verified:
-            if self.avatar.y >= 272:
-                self.outside = True
-            elif self.outside and self.avatar.y <= 244:
-                self.verified = True
-                self.open("choice")
-                self.say(("CORE", "Exit confirmed. Entry confirmed. Same player."),
-                         ("MIAO MEOW", "See? They came back on their own."))
-                modal = True
+        if not modal:
+            self.update_exit_walk(previous_y)
+            modal = self.panel is not None or self.dialogue is not None
         if self.dialogue:
             self.dialogue.update(dt)
         if isinstance(self.panel, CompletePanel):
@@ -440,6 +449,25 @@ class FinalChallengeScene(BaseScene):
         station = None if modal else self.nearby
         point = (int(self.avatar.x), int(self.avatar.y) - 22) if station else None
         self.avatar.prompt.update(dt, point, station.prompt if station else None)
+
+    def update_exit_walk(self, previous_y):
+        if self.room == "service" and "guarded" in self.progress:
+            if "consented" in self.progress and self.avatar.y >= 272:
+                self.move_rooms("corridor", (200, 39), "down")
+            elif not self.verified and self.avatar.y >= 272:
+                self.outside = True
+            elif self.outside and not self.verified and self.avatar.y <= 244:
+                self.verified = True
+                self.open("choice")
+                self.say(("CORE", "Exit confirmed. Entry confirmed. Same player."),
+                         ("MIAO MEOW", "See? They came back on their own."))
+        elif self.room == "corridor":
+            if previous_y < 251 <= self.avatar.y and not self.finished:
+                self.open("farewell")
+                self.say(("MIAO MEOW", "Kevin used to leave this light on for the last player."),
+                         ("MIAO MEOW", "I think we can leave it on for the next one, too."))
+            elif self.avatar.y <= 23:
+                self.move_rooms("service", (200, 243), "up")
 
     def draw(self, surface):
         if self.film is not None:
@@ -449,8 +477,11 @@ class FinalChallengeScene(BaseScene):
         if self.room == "hall":
             if "deduced" in self.progress:
                 art.draw_service_door(surface, art.SERVICE_DOOR, "SERVICE")
-        else:
-            art.draw_portal(surface, "released" in self.progress, "isolated" in self.progress)
+        elif self.room == "service":
+            art.draw_portal(surface, "guarded" in self.progress, "isolated" in self.progress)
+            if "guarded" in self.progress:
+                sign = "THE LAST ROW" if "consented" in self.progress else "TEST THRESHOLD"
+                art.label(surface, sign, 200, 267, art.AMBER)
         companion = self.companions[self.room]
         cat = companion.image(1)
         surface.blit(cat, cat.get_rect(midbottom=(round(companion.x), round(companion.y))))
@@ -464,9 +495,12 @@ class FinalChallengeScene(BaseScene):
         else:
             if self.nearby:
                 self.avatar.prompt.draw(surface, self.time, [self.nearby.rect], below_first=True)
-            art.label(surface, "E INTERACT    TAB EVIDENCE    ESC LEAVE", 200, 289)
+            footer = "E INTERACT    TAB EVIDENCE    ESC LEAVE"
+            if self.room == "corridor":
+                footer = "WALK TO THE LIGHT    /    BACK TO SERVICE ABOVE"
+            art.label(surface, footer, 200, 289)
         if self.room_fade:
-            self.fade_overlay.set_alpha(round(220 * self.room_fade / 0.25))
+            self.fade_overlay.set_alpha(round(130 * self.room_fade / 0.20))
             surface.blit(self.fade_overlay, (0, 0))
 
     def draw_panel(self, surface):
@@ -490,6 +524,10 @@ class FinalChallengeScene(BaseScene):
                 footer = "ESC BACK"
             else:
                 title, lines = EVIDENCE[panel[1]]
+        elif panel == "farewell":
+            title = "THE LAST ROW"
+            lines = ("THE DOOR WILL BE HERE WHENEVER YOU COME BACK.",)
+            footer = "E COMPLETE TRIAL    ESC BACK"
         elif panel == "sync":
             title = f"SYNCHRONIZE CAMERAS    OFFSET {self.offset:+}"
             art.draw_traces(surface, self.tick, self.offset)
@@ -518,7 +556,7 @@ class FinalChallengeScene(BaseScene):
                                             "FIT THE REVERSE GEAR AND PULL THE LEVER."), "E PULL LEVER    ESC BACK"),
                 "slot": ("GOLDEN CAT GUARDIAN", ("THE GUARDIAN CAN OBSERVE WITHOUT CONTROLLING THE DOOR.",),
                          "E INSERT GOLDEN CAT CORE    ESC BACK"),
-                "consent": ("HUMAN CONSENT VERIFIED", ("GOODBYE IS A CHOICE. FINAL PROTOCOL AVAILABLE.",), "E FINISH TRIAL"),
+                "consent": ("HUMAN CONSENT VERIFIED", ("GOODBYE IS A CHOICE. THE LAST ROW IS WAITING.",), "E ACCEPT PROTOCOL"),
             }[panel]
         art.label(surface, title, 200, 52, art.AMBER)
         y = 92

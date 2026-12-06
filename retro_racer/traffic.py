@@ -1,7 +1,7 @@
 """TrafficManager: keeps a handful of EnemyCars on the track around the player."""
 import random
-import settings as S
-from car import EnemyCar
+from . import settings as S
+from .car import EnemyCar
 
 
 class TrafficManager:

@@ -61,6 +61,8 @@ class TrialToFinaleTests(TrialDriver, unittest.TestCase):
             self.assertEqual(terminal.row_count, 4)
             self.assertTrue(manager.has_secret_item(Q.SECRET_ITEM_DUNGEON))
             self.assertTrue(manager.has_memory_fragment("trial_03"))
+            self.assertEqual(manager.trial_progress("trial_03"), {})
+            self.assertEqual(ProfileStore(path).load().story, game.profile.story)
 
             tap(game, pygame.K_ESCAPE, 25)
             self.assertIs(game.scenes.current, arcade)

@@ -74,6 +74,8 @@ class PixelVolleyballScene(MinigameScene):
 
     def draw(self, surface):
         self.volley.draw(surface)
+        if self.volley.match.state is MatchState.FINISHED and not self.volley.ticket_playing:
+            self.clue.draw_result_feedback(surface, 224)
 
     def get_result(self):
         self.volley.observe_result()

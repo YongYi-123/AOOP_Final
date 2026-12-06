@@ -260,6 +260,7 @@ class PrizePlazaScene(BaseRoomScene):
         [("MOVE: WASD", Col.TEXT)],
         [("E :", Col.TEXT), ("INTERACT", Col.YELLOW)],
         [("I :", Col.TEXT), ("BAG", Col.YELLOW), ("  T :", Col.TEXT), ("WAVE", Col.YELLOW)],
+        [("F2 :", Col.YELLOW), ("CABINET HELP", Col.TEXT)],
     )
 
     # ------------------------------------------------------------ building

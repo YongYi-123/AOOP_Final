@@ -237,13 +237,15 @@ AOOP_Final/
 ## Testing and Quality Assurance
 
 ```bash
+python -m pip install pytest       # optional alternative test runner
+python -m pytest                   # from the repository root
 python run_tests.py                 # every suite, headless, a minute or two
 python run_tests.py arcade_lobby    # one suite
 ```
 
 | Layer | What it is | Latest result |
 | --- | --- | --- |
-| Unit and integration tests | `unittest` modules next to each package, run through `run_tests.py` on temporary profiles | **346 passed** |
+| Unit and integration tests | `python -m pytest` from the repository root, or `run_tests.py`, with temporary profiles | **359 passed** |
 | Automated gameplay verification | Scripts in `arcade_lobby/` that drive the real game with synthetic key events on a temporary profile: `verify_endgame.py` (includes `verify_main_story.py`; 72 checks together), `verify_finale.py` (22), `verify_progression.py` (36) | **all checks passed** |
 
 Please read the limits honestly. The verifiers are not manual playtests. Some of them set up game state directly

@@ -16,7 +16,7 @@ import math
 
 import pygame
 
-import settings as S
+from . import settings as S
 
 MARGIN = 24
 SCREEN = pygame.Rect(0, 0, S.WIDTH, S.HEIGHT)

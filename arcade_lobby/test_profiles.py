@@ -483,6 +483,27 @@ class ListScrollTests(FlowTest):
         self.frames(2)                                           # draws without error
 
 
+class SaveWarningLayoutTests(unittest.TestCase):
+    def test_footer_keeps_arcade_hud_and_quest_log_clear(self):
+        from display import compute_layout
+        from save_status_ui import draw_save_status, save_warning_rect
+
+        for window in ((320, 240), (400, 300), (800, 600), (1280, 720), (1920, 1080)):
+            for scaling in ("integer", "fit"):
+                with self.subTest(window=window, scaling=scaling):
+                    layout = compute_layout(window, scaling)
+                    surface = pygame.Surface(layout.screen_size)
+                    warning = save_warning_rect(surface, footer=True)
+                    protected = [(0, 0, 400, 54), (0, 245, 112, 55),
+                                 (303, 245, 97, 55), (20, 10, 360, 280)]
+                    for x, y, width, height in protected:
+                        area = pygame.Rect(x * layout.scale, y * layout.scale,
+                                           width * layout.scale, height * layout.scale)
+                        self.assertFalse(warning.colliderect(area))
+                    self.assertTrue(surface.get_rect().contains(warning))
+                    draw_save_status(surface, footer=True)
+
+
 class StartupFlowTests(FlowTest):
     def test_failed_autosave_warns_on_window_close_and_can_retry(self):
         self.start(["Alice"])
@@ -506,6 +527,25 @@ class StartupFlowTests(FlowTest):
         self.frames(events=[pygame.event.Event(pygame.QUIT)])
         self.assertFalse(self.game.running)
         self.assertEqual(self.manager().load_profile(profile.profile_id).tokens, profile.tokens)
+
+    def test_failed_save_follows_player_to_another_room_until_retry(self):
+        self.start(["Alice"])
+        self.go(pygame.K_RETURN, pygame.K_RETURN)
+        profile = self.game.profile
+        home = self.game.hub.room("home")
+        tokens_before = profile.tokens
+        with mock.patch("player_profile.write_json_atomic", side_effect=OSError("disk full")):
+            profile.add_tokens(6)
+            self.assertTrue(self.game.hub.travel(home, home.exits[0]))
+            self.settle()
+            self.assertNotEqual(self.scene, home)
+            self.assertTrue(profile.save_failed)
+            self.assertEqual(self.manager().load_profile(profile.profile_id).tokens, tokens_before)
+            self.press(pygame.K_F12)
+            self.assertTrue(profile.save_failed)
+        self.press(pygame.K_F12)
+        self.assertFalse(profile.save_failed)
+        self.assertEqual(self.manager().load_profile(profile.profile_id).tokens, tokens_before + 6)
 
     def test_exit_settlement_can_retry_its_save_without_settling_twice(self):
         self.start(["Alice"])

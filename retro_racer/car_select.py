@@ -1,10 +1,10 @@
 """CarSelectMenu: cursor state and drawing for the CAR SELECT screen (no physics in here)."""
 import pygame
-import assets
-from assets import YELLOW, CYAN, RED, GREEN
-from hud import PINK
-from menu_layout import fit_font, panel
-from car_specs import BAR_SEGMENTS, player_livery
+from . import assets
+from .assets import YELLOW, CYAN, RED, GREEN
+from .hud import PINK
+from .menu_layout import fit_font, panel
+from .car_specs import BAR_SEGMENTS, player_livery
 
 STAGE = pygame.Rect(40, 126, 400, 252)          # the car showcase (left) ...
 STATS = pygame.Rect(456, 126, 304, 252)         # ... and its five stat bars (right)

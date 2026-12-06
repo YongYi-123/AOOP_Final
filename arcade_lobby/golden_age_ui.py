@@ -998,11 +998,13 @@ class CompletePanel(Panel):
     CARD_AT = 3.4
     LINE_COLORS = ((255, 230, 170), (180, 230, 255))
 
-    def __init__(self, first_time, number=1, title="THE GOLDEN AGE", prelude=True, stay_label="STAY IN THE ROOM"):
+    def __init__(self, first_time, number=1, title="THE GOLDEN AGE", prelude=True,
+                 stay_label="STAY IN THE ROOM", return_label="RETURN TO ARCADE"):
         self.first_time = first_time
         self.number = number
         self.title = title
         self.stay_label = stay_label
+        self.return_label = return_label
         self.index = 0
         self.time = 0.0
         self.card_at = self.CARD_AT if prelude else 0.0
@@ -1061,7 +1063,7 @@ class CompletePanel(Panel):
         pygame.draw.polygon(surf, scale_color((255, 250, 220), k), [(cx, cy - 7 + bob), (cx + 4, cy + bob), (cx, cy + 7 + bob), (cx - 4, cy + bob)])
         text = f"MEMORY FRAGMENT {self.number:02d}" + ("" if self.first_time else "  (ALREADY KEPT)")
         draw_text(surf, text, (frame.centerx, frame.top + 118), scale_color(A.BRASS_LT, k), 1, "midtop")
-        for i, label in enumerate(("RETURN TO ARCADE", self.stay_label)):
+        for i, label in enumerate((self.return_label, self.stay_label)):
             r = pygame.Rect(0, 0, 124, 18)
             r.center = (frame.centerx - 66 + i * 134, frame.bottom - 24)
             sel = i == self.index

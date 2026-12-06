@@ -1,5 +1,7 @@
 """Run the final-night investigation from VEND-O-MATIC to the street and back."""
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -9,9 +11,10 @@ import pygame
 
 import final_challenge_art as art
 from final_challenge_scene import FinalChallengeScene
+from game import Game
 from legacy_terminal import LegacyTerminalScene
 from play_trial03 import build_preview
-from player_profile import PlayerProfile
+from player_profile import PlayerProfile, ProfileStore
 
 
 VENDING_CODE = (pygame.K_UP, pygame.K_UP, pygame.K_DOWN, pygame.K_DOWN, pygame.K_LEFT,
@@ -50,7 +53,7 @@ class TrialDriver:
 
         def walk(key, condition):
             game.step([pygame.event.Event(pygame.KEYDOWN, key=key, mod=0)], 1 / 60)
-            for _ in range(120):
+            for _ in range(300):
                 if condition():
                     break
                 game.step([], 1 / 60)
@@ -155,12 +158,21 @@ class TrialDriver:
         tap(pygame.K_ESCAPE)
         visit(room, "lever")
         tap(pygame.K_e)
+        room.avatar.x, room.avatar.y = 200, 228
+        game.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN, mod=0)], 1 / 60)
+        for _ in range(80):
+            game.step([], 1 / 60)
+        game.step([pygame.event.Event(pygame.KEYUP, key=pygame.K_DOWN)], 1 / 60)
+        self.assertEqual(room.room, "service")
+        self.assertLess(room.avatar.y, 272)
         visit(room, "slot")
         tap(pygame.K_e)
         read_dialogue(room)
         self.assertFalse(room.verified)
         room.avatar.x, room.avatar.y = 200, 236
         walk(pygame.K_DOWN, lambda: room.outside)
+        self.assertEqual(room.room, "service")
+        self.assertFalse(room.verified)
         walk(pygame.K_UP, lambda: room.verified)
         read_dialogue(room)
         tap(pygame.K_e)
@@ -169,6 +181,35 @@ class TrialDriver:
         tap(pygame.K_DOWN)
         tap(pygame.K_e)
         read_dialogue(room)
+        tap(pygame.K_e)
+        read_dialogue(room)
+        self.assertIn("consented", room.progress)
+        self.assertFalse(manager.trial_done("trial_03"))
+        tap(pygame.K_ESCAPE)
+        tap(pygame.K_RIGHT)
+        tap(pygame.K_e)
+        self.wait_for_scene(game, LegacyTerminalScene)
+        tap(pygame.K_e)
+        room = self.wait_for_scene(game, FinalChallengeScene)
+        self.assertIn("consented", room.progress)
+        visit(room, "service_door")
+        room.avatar.x, room.avatar.y = 200, 236
+        walk(pygame.K_DOWN, lambda: room.room == "corridor")
+        self.assertEqual({station.key for station in room.stations}, {"last_row_photo"})
+        walk(pygame.K_UP, lambda: room.room == "service")
+        self.assertIn("consented", room.progress)
+        walk(pygame.K_DOWN, lambda: room.room == "corridor")
+        walk(pygame.K_DOWN, lambda: room.avatar.y >= 128)
+        walk(pygame.K_LEFT, lambda: room.nearby is not None)
+        self.assertEqual(room.nearby.key, "last_row_photo")
+        tap(pygame.K_e)
+        self.assertEqual(room.panel, ("optional", "last_row_photo"))
+        self.assertNotIn("last_row_photo", room.clues)
+        tap(pygame.K_ESCAPE)
+        walk(pygame.K_RIGHT, lambda: room.avatar.x >= 200)
+        walk(pygame.K_DOWN, lambda: room.panel == "farewell")
+        read_dialogue(room)
+        self.assertFalse(manager.trial_done("trial_03"))
         tap(pygame.K_e)
         self.assertTrue(manager.trial_done("trial_03"))
         self.assertTrue(manager.has_memory_fragment("trial_03"))
@@ -217,6 +258,88 @@ class FinalLockTests(TrialDriver, unittest.TestCase):
         room.open("notes")                  # notes opened from the world still close to the world
         tap(pygame.K_ESCAPE)
         self.assertIsNone(room.panel)
+
+    def test_farewell_can_be_cancelled_and_reentered_without_skipping_dialogue(self):
+        game = build_preview(last_row=True)
+        self.addCleanup(game.quit)
+        room = game.scenes.current
+        room.avatar.x, room.avatar.y = 200, 247
+        room.avatar.held[:] = [pygame.K_DOWN]
+        for _ in range(10):
+            room.update(1 / 60)
+        dialogue = room.dialogue
+        self.assertIsNotNone(dialogue)
+        repeat = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e, mod=0, repeat=True)
+        for _ in range(8):
+            room.handle_event(repeat)
+        self.assertIs(room.dialogue, dialogue)
+        self.assertEqual(dialogue.index, 0)
+        for _ in range(8):
+            if room.dialogue is None:
+                break
+            room.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e, mod=0))
+        self.assertEqual(room.panel, "farewell")
+        room.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0))
+        room.update(1 / 60)
+        self.assertIsNone(room.panel)
+        self.assertFalse(room.manager.trial_done("trial_03"))
+        room.avatar.held[:] = [pygame.K_UP]
+        for _ in range(12):
+            room.update(1 / 60)
+        self.assertLess(room.avatar.y, 251)
+        room.avatar.held[:] = [pygame.K_DOWN]
+        for _ in range(25):
+            room.update(1 / 60)
+        self.assertEqual(room.panel, "farewell")
+
+    def test_version_two_guardian_checkpoint_reloads_before_corridor_unlock(self):
+        fixture = build_preview()
+        self.addCleanup(fixture.quit)
+        manager = fixture.hub.story.manager
+        manager.save_trial_progress("trial_03", {
+            "version": 2,
+            "checkpoints": ["foyer_seen", "aligned", "service_seen", "deduced", "isolated", "released", "guarded"],
+            "evidence": ["miao", "wiring"],
+        })
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "old-profile.json"
+            self.assertTrue(ProfileStore(path).save(fixture.profile))
+            game = Game(save_path=path)
+            try:
+                room = FinalChallengeScene(game, game.session.primary)
+                game.scenes.push(room, fade=False)
+                room.enter_service()
+                self.assertIn("guarded", room.progress)
+                self.assertIn("wiring", room.clues)
+                room.avatar.x, room.avatar.y = 200, 275
+                room.update(1 / 60)
+                self.assertEqual(room.room, "service")
+                self.assertTrue(room.outside)
+                self.assertFalse(room.manager.trial_done("trial_03"))
+            finally:
+                game.quit()
+
+    def test_corridor_cabinets_and_tables_block_the_player(self):
+        game = build_preview(last_row=True)
+        self.addCleanup(game.quit)
+        room = game.scenes.current
+        self.assertEqual(room.room, "corridor")
+        fixtures = [rect for rect, _, _ in art.CORRIDOR_CABINETS]
+        fixtures += [art.desk_bounds(art.CORRIDOR_TOOLS), art.desk_bounds(art.CORRIDOR_PHOTO)]
+        for fixture in fixtures:
+            with self.subTest(rect=fixture):
+                left_side = fixture.centerx < 200
+                edge = fixture.right if left_side else fixture.left
+                clearance = room.avatar.FEET_W // 2 + 2
+                room.avatar.x = edge + clearance if left_side else edge - clearance
+                room.avatar.y = fixture.centery + room.avatar.FEET_H // 2
+                room.avatar.held[:] = [pygame.K_LEFT if left_side else pygame.K_RIGHT]
+                self.assertEqual(room.avatar.feet.collidelist(art.CORRIDOR_SOLIDS), -1)
+                for _ in range(35):
+                    room.update(1 / 60)
+                    self.assertFalse(room.avatar.feet.colliderect(fixture))
+                touch = room.avatar.feet.left if left_side else room.avatar.feet.right
+                self.assertLessEqual(abs(touch - edge), 1)
 
     def test_walk_cannot_cross_furniture_from_either_side(self):
         game = build_preview()

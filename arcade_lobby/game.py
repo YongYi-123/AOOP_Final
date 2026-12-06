@@ -23,6 +23,7 @@ from local_session import LocalSession
 from room_scene import RoomHub
 from scene_base import SceneManager
 from save_status_ui import draw_save_status
+from quest_ui import QuestLogUI
 from settings import DEBUG, FPS, MAX_FRAME_DT, SAVE_FILE, TITLE, VIEW_H, VIEW_W
 
 
@@ -48,6 +49,7 @@ class Game:
         self.clock = pygame.time.Clock()
         self.running = True
         self._save_exit = None
+        self._guide_key_down = False
 
         self.audio = AudioManager(prefs_path=audio_prefs)     # volumes + mute are saved there (None: not saved)
         self.audio.preload()
@@ -151,6 +153,10 @@ class Game:
         for event in events:
             if not self.running:
                 break
+            if event.type == pygame.WINDOWFOCUSLOST or (
+                event.type == pygame.KEYUP and event.key == CONTROL_GUIDE_KEY
+            ):
+                self._guide_key_down = False
             if event.type == pygame.QUIT:
                 if not self._save_exit:
                     self._request_quit()
@@ -182,7 +188,10 @@ class Game:
                         pass                                     # --debug: F5-F9 are the room's helpers, not volume
                     elif event.key == pygame.K_F10:
                         self.audio_hud = not self.audio_hud        # developer HUD: off by default, never pauses play
-                    elif event.key == CONTROL_GUIDE_KEY and not getattr(event, "repeat", False):
+                    elif event.key == CONTROL_GUIDE_KEY:
+                        if self._guide_key_down or getattr(event, "repeat", False):
+                            continue
+                        self._guide_key_down = True
                         if self._open_cabinet_controls():
                             continue
                     elif event.key == pygame.K_F4:
@@ -213,12 +222,16 @@ class Game:
         self.scenes.draw(self.canvas, self.screen)
         if self.audio_hud:
             draw_debug_hud(self, self.screen)
-        if self.volume_toast > 0:
+        if self.volume_toast > 0 and not (self.profile and self.profile.save_failed):
             self._draw_volume_toast()
         elif self.audio.muted or not self.audio.enabled:
             self._draw_audio_badge()
         if self._save_exit or (self.profile and self.profile.save_failed):
-            draw_save_status(self.screen, self._save_exit)
+            scene = self.scenes.current
+            footer = getattr(scene, "room_id", None) in ("arcade_floor", "prize_plaza") or isinstance(
+                getattr(scene, "modal", None), QuestLogUI,
+            )
+            draw_save_status(self.screen, self._save_exit, footer=footer)
 
     @staticmethod
     def music_for(scenes):

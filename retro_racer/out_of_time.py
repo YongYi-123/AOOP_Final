@@ -18,9 +18,9 @@ import random
 
 import pygame
 
-import forgotten_highway as FH
-import settings as S
-from car import draw_car_rear
+from . import forgotten_highway as FH
+from . import settings as S
+from .car import draw_car_rear
 
 TARGET_MPH = 88.0
 MPH_AT_TOP = 100.0

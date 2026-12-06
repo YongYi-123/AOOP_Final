@@ -6,29 +6,29 @@ and `self.theme` the look, so nothing in update()/draw() branches on the mode or
 import gc
 import math
 import pygame
-import settings as S
-from road_hazards import RoadHazards
-from road import Road
-from car import PlayerCar
-from traffic import TrafficManager
-from race import RaceManager, State
-from endless import EndlessManager
-from modes import GameMode
-from theme import TrackThemeManager
-from car_specs import CAR_CATALOG
-from car_select import CarSelectMenu
-from hud import Hud
-from tuning import Tuner
-from audio import Audio
-from difficulty import DIFFICULTIES, DEFAULT_DIFFICULTY
-from drift_effects import DriftEffects
-from tracks import TRACKS
-from minimap import MiniMap
-from scenery import SCENERY_THEMES
-from scenery_select import SceneryGallery
-from progression import RacerProgression
-from reverse_road import ReverseTrigger, SecretRun
-from garage_art import GaragePreview  # noqa: F401  (re-exported: arcade_lobby reads game.GaragePreview)
+from . import settings as S
+from .road_hazards import RoadHazards
+from .road import Road
+from .car import PlayerCar
+from .traffic import TrafficManager
+from .race import RaceManager, State
+from .endless import EndlessManager
+from .modes import GameMode
+from .theme import TrackThemeManager
+from .car_specs import CAR_CATALOG
+from .car_select import CarSelectMenu
+from .hud import Hud
+from .tuning import Tuner
+from .audio import Audio
+from .difficulty import DIFFICULTIES, DEFAULT_DIFFICULTY
+from .drift_effects import DriftEffects
+from .tracks import TRACKS
+from .minimap import MiniMap
+from .scenery import SCENERY_THEMES
+from .scenery_select import SceneryGallery
+from .progression import RacerProgression
+from .reverse_road import ReverseTrigger, SecretRun
+from .garage_art import GaragePreview  # noqa: F401  (re-exported: arcade_lobby reads game.GaragePreview)
 
 IDLE = {"accelerate": False, "brake": False, "steer": 0}
 COAST = {"accelerate": False, "brake": True, "steer": 0}    # slow to a stop after the race ends
