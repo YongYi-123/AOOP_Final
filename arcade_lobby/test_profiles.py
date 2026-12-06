@@ -503,6 +503,26 @@ class StartupFlowTests(FlowTest):
         self.assertFalse(self.game.running)
         self.assertEqual(self.manager().load_profile(profile.profile_id).tokens, profile.tokens)
 
+    def test_exit_settlement_can_retry_its_save_without_settling_twice(self):
+        self.start(["Alice"])
+        self.go(pygame.K_RETURN, pygame.K_RETURN)
+        profile = self.game.profile
+        tickets_before = profile.tickets
+        with mock.patch.object(self.scene, "on_quit", side_effect=lambda: profile.add_tickets(7)) as settle:
+            with mock.patch("player_profile.write_json_atomic", side_effect=OSError("disk full")) as write:
+                self.frames(events=[pygame.event.Event(pygame.QUIT)])
+                self.assertTrue(self.game.running)
+                self.assertEqual(self.game._save_exit, "settled")
+                self.assertTrue(profile.save_failed)
+                attempts = write.call_count
+                self.frames(events=[pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F12, repeat=True, mod=0)])
+                self.assertEqual(write.call_count, attempts)
+            self.press(pygame.K_F12)
+            self.assertFalse(self.game.running)
+            self.assertFalse(profile.save_failed)
+            settle.assert_called_once_with()
+        self.assertEqual(self.manager().load_profile(profile.profile_id).tickets, tickets_before + 7)
+
     def test_the_game_starts_on_the_title_with_no_hub(self):
         self.start(["A"])
         self.assertIsInstance(self.scene, TitleScene)

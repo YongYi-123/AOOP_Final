@@ -125,7 +125,7 @@ class Game:
     def _handle_save_keys(self, event):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F12:
             if self.profile and self.profile.save_failed:
-                if self.profile.retry_save():
+                if not getattr(event, "repeat", False) and self.profile.retry_save():
                     if self._save_exit == "settled":
                         self.quit(settled=True)
                     self._save_exit = None
