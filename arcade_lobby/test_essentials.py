@@ -99,6 +99,7 @@ class MinigameTests(unittest.TestCase):
                 press(self.game, pygame.K_F2)
                 self.assertIsInstance(self.game.scenes.current, CabinetControlsScene)
                 self.assertEqual(self.game.scenes.current.guide, GUIDES[machine.id])
+                frames(self.game, events=[pygame.event.Event(pygame.KEYUP, key=pygame.K_F2)])
                 press(self.game, pygame.K_ESCAPE)
                 self.assertIs(self.game.scenes.current, cabinet)
                 self.assertEqual(profile.tokens, tokens - machine.play_cost)
@@ -110,6 +111,28 @@ class MinigameTests(unittest.TestCase):
                 tickets = profile.tickets
                 room._end_play(ran=True)                                 # nothing left to settle: no second payout
                 self.assertEqual((profile.tickets, profile.total_games_played), (tickets, played + 1))
+
+    def test_cabinet_guide_toggles_once_per_physical_press(self):
+        game = self.game
+        room = goto_room(game, "arcade_floor")
+        machine = next(machine for machine in room.machines if machine.id == "pixel_volleyball")
+        room._start_game(machine)
+        frames(game, 40)
+        cabinet = game.scenes.current
+        wallet = game.profile.tokens, game.profile.tickets
+        down = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F2, mod=0)
+        repeat = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F2, mod=0, repeat=True)
+        up = pygame.event.Event(pygame.KEYUP, key=pygame.K_F2)
+
+        for _ in range(3):
+            frames(game, events=[down, down, repeat])
+            guide = game.scenes.current
+            self.assertIsInstance(guide, CabinetControlsScene)
+            self.assertEqual(game.scenes.stack[-2], cabinet)
+            frames(game, events=[up, down, down, repeat])
+            self.assertIs(game.scenes.current, cabinet)
+            frames(game, events=[up])
+        self.assertEqual((game.profile.tokens, game.profile.tickets), wallet)
 
     def test_every_cabinet_guide_fits_its_pixel_panel(self):
         font = get_font()

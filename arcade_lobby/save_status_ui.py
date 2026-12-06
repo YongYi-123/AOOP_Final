@@ -3,12 +3,14 @@ import pygame
 
 from font import get_font
 from settings import VIEW_H, Col
+from ui import dim_screen
 
 
 def draw_save_status(surface, leaving=None):
     scale = max(1, surface.get_height() // VIEW_H)
     font = get_font()
     if leaving:
+        dim_screen(surface, 140)
         lines = ["PROGRESS NOT SAVED", "F12 RETRY SAVE", "ENTER LEAVE WITHOUT SAVING"]
         if leaving != "settled":
             lines.append("ESC KEEP PLAYING")
