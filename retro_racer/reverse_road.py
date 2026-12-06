@@ -18,12 +18,12 @@ import random
 
 import pygame
 
-import forgotten_highway as FH
-import out_of_time as OOT
-import settings as S
-from assets import CYAN, WHITE, YELLOW
-from car import PlayerCar
-from menu_layout import fit_font
+from . import forgotten_highway as FH
+from . import out_of_time as OOT
+from . import settings as S
+from .assets import CYAN, WHITE, YELLOW
+from .car import PlayerCar
+from .menu_layout import fit_font
 
 # ------------------------------------------------------------------ the secret's rule
 STILL_SECONDS = 20.0         # the car must stand completely still this long (the game's own time, not wall-clock)

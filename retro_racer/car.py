@@ -1,9 +1,9 @@
 """Cars: base Car, the player-controlled PlayerCar and AI-driven EnemyCar."""
 import pygame
-import settings as S
-import assets
-from car_specs import CAR_CATALOG, player_livery
-from effects import ShieldBreakEffect
+from . import settings as S
+from . import assets
+from .car_specs import CAR_CATALOG, player_livery
+from .effects import ShieldBreakEffect
 
 
 def draw_car_rear(surf, cx, y, width, variant, lean=0.0, livery=None, marker=False, yaw=0.0):

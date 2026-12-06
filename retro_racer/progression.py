@@ -1,5 +1,5 @@
 """Optional profile access adapter; standalone racing retains its full catalogue."""
-from assets import CarLivery
+from .assets import CarLivery
 
 
 class RacerProgression:

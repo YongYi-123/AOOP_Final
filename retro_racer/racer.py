@@ -5,13 +5,13 @@
                 the ItemManager. It is the "world" that items and AI drivers query.
 """
 import random
-import settings as S
-from car import DrivenCar, draw_car_rear
-from car_specs import CAR_CATALOG, pick_liveries
-from ai import AIDriver, LANES
-from difficulty import DEFAULT_DIFFICULTY
-from vehicle_identity import RivalBadge
-from items import ItemManager, SeekerShot, OilSlick, wrap
+from . import settings as S
+from .car import DrivenCar, draw_car_rear
+from .car_specs import CAR_CATALOG, pick_liveries
+from .ai import AIDriver, LANES
+from .difficulty import DEFAULT_DIFFICULTY
+from .vehicle_identity import RivalBadge
+from .items import ItemManager, SeekerShot, OilSlick, wrap
 
 
 class RacerCar(DrivenCar):

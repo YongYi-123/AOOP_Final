@@ -7,8 +7,8 @@ path-finding: the driver keeps a preferred lane, looks a short way ahead for slo
 overtake, slows for tight bends, and makes small human-like mistakes. It also decides when to use its item.
 """
 import random
-import settings as S
-from difficulty import DEFAULT_DIFFICULTY
+from . import settings as S
+from .difficulty import DEFAULT_DIFFICULTY
 
 LANES = (-0.66, 0.0, 0.66)
 CLEAR_ENOUGH = 0.5           # lateral gap (road half-widths) that counts as "room to pass"

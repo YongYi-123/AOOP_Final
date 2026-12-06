@@ -7,7 +7,7 @@ driving model recognisable, keeps F1 tuning working, and means a new car needs n
 """
 from dataclasses import dataclass
 import random
-from assets import CarStyle, CarLivery, SEDAN, make_palette
+from .assets import CarStyle, CarLivery, SEDAN, make_palette
 
 # ---- visual definitions (left half of a 30 px wide rear view; see assets.CarStyle) ---------------------
 #   B body  D dark body  L highlight  S spoiler  G glass  R tail light  W plate  X exhaust  K black

@@ -14,14 +14,14 @@ import random
 
 import pygame
 
-import assets
-import settings as S
-from assets import LayerSpec, SunSpec
-from car import EnemyCar
-from road import Road
-from theme import Placement, TrackTheme, W
-from tracks import TrackDefinition
-from traffic import TrafficManager
+from . import assets
+from . import settings as S
+from .assets import LayerSpec, SunSpec
+from .car import EnemyCar
+from .road import Road
+from .theme import Placement, TrackTheme, W
+from .tracks import TrackDefinition
+from .traffic import TrafficManager
 
 KEY = "forgotten_highway"
 NAME = "THE FORGOTTEN HIGHWAY"

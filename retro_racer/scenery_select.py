@@ -1,10 +1,10 @@
 """Additional scenery strip below the existing, unchanged track cards."""
 import pygame
-import settings as S
-from assets import YELLOW
-from hud import DIM, PINK
-from menu_layout import MARGIN
-from scenery import SceneryPreviewRenderer
+from . import settings as S
+from .assets import YELLOW
+from .hud import DIM, PINK
+from .menu_layout import MARGIN
+from .scenery import SceneryPreviewRenderer
 
 
 class SceneryGallery:
