@@ -493,6 +493,10 @@ class StartupFlowTests(FlowTest):
             self.frames(events=[pygame.event.Event(pygame.QUIT)])
             self.assertTrue(self.game.running)
             self.assertEqual(self.game._save_exit, "quit")
+            release = pygame.event.Event(pygame.KEYUP, key=pygame.K_w)
+            with mock.patch.object(self.scene, "handle_event", wraps=self.scene.handle_event) as handle:
+                self.frames(events=[release])
+                handle.assert_called_once_with(release)
             self.press(pygame.K_F12)
             self.assertTrue(profile.save_failed)
             self.press(pygame.K_ESCAPE)

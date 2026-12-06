@@ -132,6 +132,8 @@ class Game:
                 return True
         if not self._save_exit:
             return False
+        if event.type in (pygame.KEYUP, pygame.WINDOWFOCUSLOST) and self._save_exit != "settled":
+            self.scenes.handle_event(event)
         if event.type == pygame.KEYDOWN and not getattr(event, "repeat", False):
             choice = self._save_exit
             if event.key == pygame.K_ESCAPE and choice != "settled":
@@ -149,15 +151,14 @@ class Game:
         for event in events:
             if not self.running:
                 break
-            if self._handle_save_keys(event):
-                continue
             if event.type == pygame.QUIT:
-                self._request_quit()
+                if not self._save_exit:
+                    self._request_quit()
             else:
                 if self.display.handle_event(event):             # resize / maximise / minimise: dealt with once
                     continue
                 event = self.display.convert_mouse(event)        # window pixels -> scene pixels; bars reject clicks
-                if event is None:
+                if event is None or self._handle_save_keys(event):
                     continue
                 if event.type == pygame.KEYDOWN and (
                         event.key == pygame.K_F11 or
