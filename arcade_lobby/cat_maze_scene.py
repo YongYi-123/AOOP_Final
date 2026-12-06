@@ -81,9 +81,10 @@ class CatMazeScene(MinigameScene):
             return
         if self.order and self.cat_maze.screen is Screen.PLAYING:
             self.cat_maze.steer(self.order[-1])             # a held key keeps asking for its turn
-        self.clue.sync(self.cat_maze)
+        self.clue.sync(self.cat_maze, self.cat_maze.run)
         self.cat_maze.update(dt)
-        self.clue.sync(self.cat_maze)
+        self.clue.sync(self.cat_maze, self.cat_maze.run,
+                       finished=self.cat_maze.run.over)
 
     def draw(self, surface):
         self.cat_maze.draw(surface)

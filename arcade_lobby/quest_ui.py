@@ -558,7 +558,10 @@ class QuestLogUI:
             else:
                 draw_text(surf, "?", box.center, scale_color(Col.TEXT_MUTED, 0.7), anchor="center")
             draw_text(surf, symbol, (box.right + 10, row.y + 6), Col.TEXT if known else scale_color(Col.TEXT_MUTED, 0.8))
-            draw_text(surf, source, (box.right + 10, row.y + 17), scale_color(Col.TEXT_MUTED, 0.9))
+            clue, _, _, game = CH2_SYMBOLS[i]
+            detail = source if known else m.clue_status(clue)
+            draw_text(surf, f"{game}  /  {detail}" if not known else detail,
+                      (box.right + 10, row.y + 17), Col.CYAN if m.clue_due(clue) else Col.TEXT_MUTED)
         ty = y + 172
         if m.has_secret_item(SECRET_ITEM_CLAW):
             status, colour = "SECRET ITEM 02 FOUND", Col.GREEN
@@ -567,12 +570,21 @@ class QuestLogUI:
         elif found == len(CH2_SYMBOLS):
             status, colour = "ALL THREE FOUND. MOCHI MAY KNOW WHAT THEY ARE FOR.", Col.CYAN
         else:
-            status, colour = "KEEP PLAYING THE OLD GAMES AND WATCH CLOSELY.", scale_color(Col.TEXT_MUTED, 0.95)
+            clue = m.next_clue()
+            game = next(name for key, _, _, name in CH2_SYMBOLS if key == clue)
+            status, colour = f"ARCADE FLOOR: {game}", Col.CYAN
+            if m.clue_due(clue):
+                status += " / RETURN TO EXPLORE"
         for i, row in enumerate(wrap_text(status, w - 40)[:2]):
             draw_text(surf, row, (lx, ty + i * 10), colour)
         surf.fill(scale_color(Col.CYAN, 0.45), (x + 12, y + h - 42, w - 24, 1))
-        draw_text(surf, "SYMBOLS YOU FIND ARE KEPT HERE.", (x + w // 2, y + h - 35),
-                  scale_color(Col.TEXT_MUTED, 0.95), anchor="midtop")
+        if m.last_clue_challenge is not None:
+            clue, feedback = m.last_clue_challenge
+            game = next(name for key, _, _, name in CH2_SYMBOLS if key == clue)
+            draw_text(surf, f"LAST CHALLENGE: {game}", (lx, y + 204), Col.CYAN)
+            draw_text(surf, feedback, (lx, y + 216), Col.TEXT_MUTED)
+        draw_text(surf, "ASK MIAO FOR A HINT.", (x + w // 2, y + h - 35),
+                  Col.TEXT_MUTED, anchor="midtop")
         r = _key_chip(surf, "Q", (x + w // 2 - 54, y + h - 20), Col.CYAN)
         draw_text(surf, "/ ESC   CLOSE", (r.right + 5, y + h - 18), Col.TEXT_MUTED)
 

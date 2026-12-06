@@ -14,23 +14,27 @@ from play_trial03 import build_preview
 from player_profile import PlayerProfile
 
 
-class FinalLockTests(unittest.TestCase):
-    def test_vending_to_final_protocol(self):
-        game = build_preview(vending=True)
-        self.addCleanup(game.quit)
+VENDING_CODE = (pygame.K_UP, pygame.K_UP, pygame.K_DOWN, pygame.K_DOWN, pygame.K_LEFT,
+                pygame.K_RIGHT, pygame.K_LEFT, pygame.K_RIGHT, pygame.K_b, pygame.K_a)
+
+
+class TrialDriver:
+    """Shared Trial 03 gameplay assertions for both test suites."""
+
+    def wait_for_scene(self, game, cls):
+        for _ in range(360):
+            if isinstance(game.scenes.current, cls) and not game.scenes.transitioning:
+                return game.scenes.current
+            game.step([], 1 / 60)
+        self.fail(f"Did not reach {cls.__name__}")
+
+    def solve_trial_from_vending(self, game):
         manager = game.hub.story.manager
         before = game.profile.tokens, game.profile.tickets
         def tap(key, count=1):
             for _ in range(count):
                 game.step([pygame.event.Event(pygame.KEYDOWN, key=key, mod=0),
                            pygame.event.Event(pygame.KEYUP, key=key)], 1 / 60)
-
-        def wait_for(cls):
-            for _ in range(360):
-                if isinstance(game.scenes.current, cls) and not game.scenes.transitioning:
-                    return game.scenes.current
-                game.step([], 1 / 60)
-            self.fail(f"Did not reach {cls.__name__}")
 
         def read_dialogue(room):
             for _ in range(20):
@@ -53,14 +57,13 @@ class FinalLockTests(unittest.TestCase):
             game.step([pygame.event.Event(pygame.KEYUP, key=key)], 1 / 60)
             self.assertTrue(condition())
 
-        for key in (pygame.K_UP, pygame.K_UP, pygame.K_DOWN, pygame.K_DOWN, pygame.K_LEFT,
-                    pygame.K_RIGHT, pygame.K_LEFT, pygame.K_RIGHT, pygame.K_b, pygame.K_a):
+        for key in VENDING_CODE:
             tap(key)
-        wait_for(LegacyTerminalScene)
+        self.wait_for_scene(game, LegacyTerminalScene)
         tap(pygame.K_e)
         tap(pygame.K_UP)
         tap(pygame.K_e)
-        room = wait_for(FinalChallengeScene)
+        room = self.wait_for_scene(game, FinalChallengeScene)
         read_dialogue(room)
         self.assertEqual(room.room, "hall")
         self.assertNotIn("service_door", {station.key for station in room.stations})
@@ -119,9 +122,9 @@ class FinalLockTests(unittest.TestCase):
         tap(pygame.K_ESCAPE)
         tap(pygame.K_RIGHT)
         tap(pygame.K_e)
-        wait_for(LegacyTerminalScene)
+        self.wait_for_scene(game, LegacyTerminalScene)
         tap(pygame.K_e)
-        room = wait_for(FinalChallengeScene)
+        room = self.wait_for_scene(game, FinalChallengeScene)
         self.assertIn("deduced", room.progress)
         self.assertIn("service_door", {station.key for station in room.stations})
         room.avatar.x, room.avatar.y = 353, 142
@@ -174,10 +177,17 @@ class FinalLockTests(unittest.TestCase):
         self.assertEqual(manager.trial_progress("trial_03"), {})
         self.assertEqual(PlayerProfile.from_dict(game.profile.to_dict()).story, game.profile.story)
         tap(pygame.K_e, 2)
-        wait_for(LegacyTerminalScene)
-        tap(pygame.K_e)
-        self.assertFalse(wait_for(FinalChallengeScene).progress)
+        return self.wait_for_scene(game, LegacyTerminalScene)
 
+
+class FinalLockTests(TrialDriver, unittest.TestCase):
+    def test_vending_to_final_protocol(self):
+        game = build_preview(vending=True)
+        self.addCleanup(game.quit)
+        self.solve_trial_from_vending(game)
+        game.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e, mod=0),
+                   pygame.event.Event(pygame.KEYUP, key=pygame.K_e)], 1 / 60)
+        self.assertFalse(self.wait_for_scene(game, FinalChallengeScene).progress)
 
     def test_evidence_notes_return_to_the_puzzle_they_were_opened_from(self):
         game = build_preview()

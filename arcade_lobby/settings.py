@@ -304,7 +304,7 @@ MACHINES = [
     {
         "id": "pixel_volleyball", "name": "Cat Volleyball", "marquee": "CAT VOLLEYBALL",
         "description": "Jump, receive and spike a yarn ball with pixel cats. "
-                       "First to five points wins. Play solo or challenge a friend!",
+                       "First to five points wins against the arcade cat!",
         "slot": "wall_3", "neon": (50, 140, 255), "accent": (255, 150, 40),
         "screen": "volley", "play_cost": 1,
     },

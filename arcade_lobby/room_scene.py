@@ -481,6 +481,7 @@ class BaseRoomScene(BaseScene):
         coupons = profile.inventory.get_quantity(FREE_PLAY_COUPON)
         details = [(f"COST: {machine.cost_label}", Col.YELLOW),
                    (f"TOKENS: {profile.tokens}", Col.TEXT_MUTED if affordable else Col.MAGENTA)]
+        details.append(("F2: CONTROLS INSIDE CABINET", Col.CYAN))
         if coupons:
             details.append((f"FREE PLAY COUPONS: {coupons}", Col.GREEN))
         self.dialogue = DialogueBox(

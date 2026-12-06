@@ -139,6 +139,7 @@ python arcade_lobby/main.py
 ```
 
 The first screen lets you create or continue a profile. Saves are written to `arcade_lobby/saves/` automatically.
+If the game shows **SAVE FAILED**, press **F12** to retry with your current progress. The warning clears after a successful save.
 `python arcade_lobby/main.py --style neon_lofi|lofi|neon` picks a visual style (default `neon_lofi`).
 
 ## Controls
@@ -147,28 +148,34 @@ The first screen lets you create or continue a profile. Saves are written to `ar
 | --- | --- |
 | `W` `A` `S` `D` / arrow keys | Walk, move through menus |
 | `E` / `Enter` | Use, talk, confirm, advance dialogue |
-| `I` | Open the bag (inventory); pauses inside a minigame |
+| `I` | Open the bag in the arcade rooms |
 | `Q` | Quest Log |
 | `Tab` | Fold or open the quest tracker |
 | `T` | Emote |
-| `Esc` | Back, close, leave a minigame |
+| `Esc` | Back or close. Inside a cabinet, see its controls |
+| `F2` | Show controls and pause the current cabinet |
 | `F4` | Audio settings |
 | `F6` / `F7`, `F8` / `F9` | Music volume down / up, effects volume down / up |
 | `M` | Mute |
 | `F11` or `Alt+Enter` | Fullscreen |
+| `F12` | Retry a failed player save |
 
-**Minigames** show their own keys on screen. A few examples:
+**Cabinets** use keyboard controls. Press **F2** inside a cabinet to view its confirm, pause, return and restart actions. The guide pauses play and closes with F2, Esc or Enter.
 
-| Game | Main keys |
-| --- | --- |
-| Retro Racer | `W`/`Up` accelerate, `S`/`Down` brake, `A` `D` steer |
-| Neon Cat Maze | `WASD` or arrows to move, `I`/`P` pause |
-| Cat Volleyball | `A` `D` move, `W` jump, `Space` smash |
-| Cat Territory | Mouse (click to mark, double-click to place a cat) or arrows + `E` |
-| Starfall Assault | `A` `D` move, `Space` fire |
-| Puzzle Maze | `WASD` move, `J` sword, `E` use, `B` bomb |
-| Neon Brawl | `WASD` move, `J` light, `K` heavy, `L` jump, `U` special, `I` dodge |
-| Neon Claw | `A` `D` move, `E` start and drop |
+| Game | Confirm and main actions | Pause | Restart or return |
+| --- | --- | --- | --- |
+| Retro Racer | E/Enter select, W/Up accelerate, S/Down brake, A/D steer, Space use item | I/P/Esc | E/Enter at the result to retry, Backspace to mode select, or Q from pause to leave |
+| Neon Cat Maze | E/Enter select, WASD/arrows move | I/P/Esc | Restart or Return to Lobby from pause |
+| Cat Volleyball | E/Enter start, A/D or Left/Right move, W/Up jump, Space smash | I/P | Backspace restarts, Esc leaves |
+| Cat Territory | E/Enter place, Space mark, U undo, C clear. Mouse also marks or places | I/P | Backspace restarts, Esc leaves |
+| Starfall Assault | E/Enter select, A/D or Left/Right move, Space fire | I/P/Esc | Restart or Return to Lobby from pause |
+| Puzzle Maze | E/Enter select, WASD move, J sword, E use, B bomb, Tab map | Esc/I | R resets the room, Return to Arcade leaves |
+| Neon Brawl | Enter/Space select, WASD move, J/K attack, L jump, U special, I dodge, E pickup | Esc | End Run / Return from pause |
+| Neon Claw | A/D move, E/Enter start or drop | F2 | Start again after the result, Esc leaves |
+| Neon 21 | E/Enter deal, Left/Right hit/stand during play, Up double | F2 | Esc leaves, press twice during a hand |
+| Coin Pusher | A/D aim, E/Enter drop | I/P | Esc leaves |
+| Pinball | A/D flippers, hold and release Space to launch | I/P | Esc leaves, press twice during play |
+| Capsules and other Lucky Corner games | E/Enter starts a pull or round, then follow the cabinet prompts | F2 | Esc leaves |
 
 ## Software Architecture
 

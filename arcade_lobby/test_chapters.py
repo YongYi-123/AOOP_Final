@@ -8,6 +8,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from types import SimpleNamespace
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -17,6 +18,7 @@ import pygame  # noqa: E402
 import legacy_terminal as LT  # noqa: E402
 import quests as Q  # noqa: E402
 import settings  # noqa: E402
+from forgotten_games import ClueLink  # noqa: E402
 from game import Game  # noqa: E402
 from local_session import GameEvent, LocalSession  # noqa: E402
 from player_profile import PlayerProfile, ProfileStore  # noqa: E402
@@ -224,6 +226,48 @@ class EarlyCollectionTests(Base):
 
 
 # ------------------------------------------------------------------ lifetime earnings milestones (not the wallet, not fees)
+class ChapterTwoGuidanceTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.m.handle("vending_secret")
+        finish(self.m, 1)
+        game = SimpleNamespace(session=self.m.session, hub=SimpleNamespace(story=SimpleNamespace(manager=self.m)))
+        self.link = ClueLink(SimpleNamespace(game=game), "maze")
+
+    def challenge(self, *events):
+        target = SimpleNamespace(pop_secret_events=lambda: events)
+        self.link.sync(target, object(), finished=True)
+
+    def test_challenge_feedback_and_the_unmodified_twelve_attempt_gate(self):
+        self.assertEqual(self.m.clue_status("maze"), "QUALIFYING ATTEMPTS 0/12")
+        self.challenge()
+        self.assertEqual(self.m.last_clue_challenge, ("maze", "NO NEW STORY PROGRESS"))
+        for _ in range(11):
+            self.challenge("try")
+        self.assertFalse(self.m.clue_due("maze"))
+        self.assertEqual(self.m.last_clue_challenge, ("maze", "QUALIFYING ATTEMPT COUNTED"))
+        self.challenge("try")
+        self.assertEqual(self.m.last_clue_challenge, ("maze", "NEW CLUE TO EXPLORE"))
+        self.assertIn("Go back", self.m.current_hint())
+        self.challenge("found")
+        self.assertEqual(self.m.clue_status("maze"), "SYMBOL RECOVERED")
+        self.assertEqual(self.m.next_clue(), "galaxy")
+        self.assertEqual(self.m.last_clue_challenge, ("maze", "SYMBOL RECOVERED"))
+
+    def test_miao_reveals_detailed_attempt_advice_after_a_challenge(self):
+        self.assertIn("Arcade Floor", self.m.take_hint())
+        self.assertIn("NEON CAT MAZE", self.m.take_hint())
+        self.assertIn("clearing", self.m.take_hint())
+        self.assertIn("clearing", self.m.current_hint())
+        self.challenge()
+        self.assertIn("losing every life", self.m.take_hint())
+
+    def test_skill_route_still_unlocks_without_any_failed_attempts(self):
+        self.challenge("unlocked")
+        self.assertEqual(self.m.clue_tries("maze"), 0)
+        self.assertEqual(self.m.clue_status("maze"), "NEW CLUE TO EXPLORE")
+
+
 class EarningsTests(Base):
     def setUp(self):
         super().setUp()

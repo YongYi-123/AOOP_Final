@@ -69,6 +69,15 @@ CH2_SYMBOLS_FOUND = "ch2_symbols"                       # stats: {numeral: {"sym
 CH2_TRIES_NEEDED = {"maze": 12, "galaxy": 12, "volley": 12}   # PERSISTENCE route: meaningful failed tries per game
 #   (cumulative over any number of sessions, never reset by a win; what counts as meaningful is each game's own rule:
 #    neon_cat_maze/corridor.TRY_MIN_SCORE, galaxy_defender/quiet_signal.TRY_MIN_SCORE, pixel_volleyball/old_ticket.py)
+CH2_MECHANIC_HINTS = {
+    "maze": ("Try clearing a whole maze. Watch the passages between runs.",
+             "A round can still help if you score well before losing every life."),
+    "galaxy": ("Clear a wave, then watch the quiet between waves.",
+               "Going down after a solid score can still tell us something."),
+    "volley": ("See a match through. Watch what happens around the court.",
+               "Even a loss can help if you score a point and finish the match."),
+}
+
 CH2_ROUTE_FLAGS = {"maze": "ch2_route_maze",            # flag: the ACE route was earned in that game (kept for good,
                    "galaxy": "ch2_route_galaxy",        #   so the encounter stays available after leaving or reloading)
                    "volley": "ch2_route_volley"}
@@ -434,6 +443,7 @@ class QuestManager:
         self.profiles = list(session.profiles)
         self.notifications = deque()
         self._lifetime = {}
+        self.last_clue_challenge = None
         self._change_hooks = []
         # The story is the playing profile's own: nothing is merged with any other profile's copy
         # (a two-player session used to write one shared story into both profiles; each keeps what it has).
@@ -648,6 +658,22 @@ class QuestManager:
         """Is `clue`'s encounter waiting in its game right now: a route is open and it has not been found yet?"""
         return self.clue_route_open(clue) and not self.clue_found(clue)
 
+    def clue_status(self, clue):
+        """Status for the Quest Log without revealing an undiscovered symbol."""
+        if self.clue_found(clue):
+            return "SYMBOL RECOVERED"
+        if self.clue_due(clue):
+            return "NEW CLUE TO EXPLORE"
+        return f"QUALIFYING ATTEMPTS {self.clue_tries(clue)}/{CH2_TRIES_NEEDED[clue]}"
+
+    def next_clue(self):
+        return next((clue for clue in CH2_CLUES if self.clue_due(clue)),
+                    next((clue for clue in CH2_CLUES if not self.clue_found(clue)), None))
+
+    def note_clue_challenge(self, clue, feedback):
+        if self.chapter_two_open and not self.has_secret_item(SECRET_ITEM_CLAW):
+            self.last_clue_challenge = clue, feedback
+
     def clue_route(self, clue):
         """How the route was opened, for tools and tests: "ace", "persistence", or None."""
         if not self.chapter_two_open:
@@ -809,6 +835,19 @@ class QuestManager:
         then which page mattered (still never the code itself)."""
         if quest.trigger == ("event", FINALE_EVENT) and self.finale_stage in FINALE_STAGE_TEXT:
             return FINALE_STAGE_TEXT[self.finale_stage][2]
+        if quest.id == "ch2_secret_item":
+            clue = self.next_clue()
+            if clue is None:
+                if self.riddle_solved:
+                    return ("The prize lock opened. Have another look at the claw machine.",)
+                return ("We found all three marks! Ask Mochi at the Prize Counter.",)
+            game = next(name for key, _, _, name in CH2_SYMBOLS if key == clue)
+            if self.clue_due(clue):
+                return (f"Something changed at {game}. Go back and look around!",)
+            mechanic, attempt = CH2_MECHANIC_HINTS[clue]
+            return ("Try looking around the Arcade Floor. The old games are whispering again.",
+                    f"I would start at {game}. Something there feels familiar.",
+                    mechanic, attempt)
         if quest.id != "check_the_vending_machine":
             return quest.hints
         return quest.hints + ((VENDING_PAGE_HINT,) if self.magazine_read else (VENDING_MAGAZINE_HINT,))
@@ -819,7 +858,19 @@ class QuestManager:
         hints = self.hints_for(q) if q is not None else ()
         if not hints:
             return None
-        return hints[min(self.hint_tier(q), len(hints) - 1)]
+        return hints[self._visible_hint_tier(q, hints)]
+
+    def _visible_hint_tier(self, quest, hints):
+        tier = min(self.hint_tier(quest), len(hints) - 1)
+        if quest.id == "ch2_secret_item" and len(hints) > 1:
+            clue = self.next_clue()
+            # The detailed fallback only becomes relevant after a real challenge.
+            tried = self.clue_tries(clue) or (
+                self.last_clue_challenge is not None and self.last_clue_challenge[0] == clue
+            )
+            if not tried:
+                tier = min(tier, 2)
+        return tier
 
     def take_hint(self):
         """Miao Meow gives a hint because the player asked: the vaguest first, a little more each time they ask again."""
@@ -828,7 +879,7 @@ class QuestManager:
         if not hints:
             return None
         tier = self.hint_tier(q)
-        text = hints[min(tier, len(hints) - 1)]
+        text = hints[self._visible_hint_tier(q, hints)]
         if tier < len(hints) - 1:
             self.state.setdefault("hints", {})[q.id] = tier + 1
             self.save()
@@ -904,7 +955,7 @@ class QuestManager:
                 self.save()
             return
         elif name in (CLUE_FOUND_EVENT, CLUE_TRY_EVENT):
-            # Quiet (no pop-up, no counter on screen) and only while Chapter 02 is open: a clue found earlier, or by
+            # No pop-up, and only while Chapter 02 is open: a clue found earlier, or by
             # an unknown game, is simply not recorded. A try only counts towards a clue that is not found yet.
             if key not in CH2_CLUE_FLAGS or not self.chapter_two_open or self.clue_found(key):
                 return

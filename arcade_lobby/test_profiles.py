@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import unittest
 from datetime import date
+from pathlib import Path
 from unittest import mock
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -229,7 +230,7 @@ class ManagerTests(TempTest):
         with mock.patch("os.replace", side_effect=OSError("disk full")):
             a.add_tokens(100, "T")                              # the write fails ...
         self.assertEqual(self.read(path)["tokens"], 15)         # ... and the old file is intact
-        self.assertEqual(len(os.listdir(os.path.join(self.root, "profiles"))), 2)   # file + leftover tmp
+        self.assertEqual(os.listdir(os.path.join(self.root, "profiles")), [f"{a.profile_id}.json"])
         a.add_tokens(1, "T")
         self.assertEqual(self.read(path)["tokens"], 116)
         self.assertFalse(any(f.endswith(".tmp") for f in os.listdir(os.path.join(self.root, "profiles"))))
@@ -279,6 +280,34 @@ class ManagerTests(TempTest):
         again = self.manager()
         p = again.load_profile(a.profile_id)
         self.assertEqual((p.tokens, p.display_name), (10, "Alice"))
+
+    def test_repeated_corruption_preserves_both_copies(self):
+        manager = self.manager()
+        profile = manager.create_profile("Alice")
+        for path in (Path(manager.profile_path(profile.profile_id)), Path(manager.index_path)):
+            for content in ("broken first", "broken second"):
+                path.write_text(content, encoding="utf-8")
+                self.manager().load_profile(profile.profile_id)
+            backups = path.parent.glob(f"{path.name}.corrupt*")
+            self.assertCountEqual([p.read_text(encoding="utf-8") for p in backups],
+                                  ["broken first", "broken second"])
+
+    def test_save_can_retry_latest_progress_without_replaying_rewards(self):
+        manager = self.manager()
+        profile = manager.create_profile("Alice")
+        with mock.patch("player_profile.write_json_atomic", side_effect=OSError("disk full")):
+            profile.add_tokens(3)
+            self.assertTrue(profile.save_failed)
+            self.assertFalse(profile.retry_save())
+            profile.add_tickets(7)
+            self.assertFalse(profile.retry_save())
+        self.assertEqual(self.manager().load_profile(profile.profile_id).tokens, 10)
+        self.assertTrue(profile.retry_save())
+        self.assertFalse(profile.save_failed)
+        self.assertTrue(profile.retry_save())
+        reloaded = self.manager().load_profile(profile.profile_id)
+        self.assertEqual((reloaded.tokens, reloaded.tickets), (13, 7))
+        self.assertEqual(reloaded.to_dict(), profile.to_dict())
 
 
 class MigrationTests(TempTest):
@@ -455,6 +484,49 @@ class ListScrollTests(FlowTest):
 
 
 class StartupFlowTests(FlowTest):
+    def test_failed_autosave_warns_on_window_close_and_can_retry(self):
+        self.start(["Alice"])
+        self.go(pygame.K_RETURN, pygame.K_RETURN)
+        profile = self.game.profile
+        with mock.patch("player_profile.write_json_atomic", side_effect=OSError("disk full")):
+            profile.add_tokens(4)
+            self.frames(events=[pygame.event.Event(pygame.QUIT)])
+            self.assertTrue(self.game.running)
+            self.assertEqual(self.game._save_exit, "quit")
+            release = pygame.event.Event(pygame.KEYUP, key=pygame.K_w)
+            with mock.patch.object(self.scene, "handle_event", wraps=self.scene.handle_event) as handle:
+                self.frames(events=[release])
+                handle.assert_called_once_with(release)
+            self.press(pygame.K_F12)
+            self.assertTrue(profile.save_failed)
+            self.press(pygame.K_ESCAPE)
+            self.assertIsNone(self.game._save_exit)
+        self.press(pygame.K_F12)
+        self.assertFalse(profile.save_failed)
+        self.frames(events=[pygame.event.Event(pygame.QUIT)])
+        self.assertFalse(self.game.running)
+        self.assertEqual(self.manager().load_profile(profile.profile_id).tokens, profile.tokens)
+
+    def test_exit_settlement_can_retry_its_save_without_settling_twice(self):
+        self.start(["Alice"])
+        self.go(pygame.K_RETURN, pygame.K_RETURN)
+        profile = self.game.profile
+        tickets_before = profile.tickets
+        with mock.patch.object(self.scene, "on_quit", side_effect=lambda: profile.add_tickets(7)) as settle:
+            with mock.patch("player_profile.write_json_atomic", side_effect=OSError("disk full")) as write:
+                self.frames(events=[pygame.event.Event(pygame.QUIT)])
+                self.assertTrue(self.game.running)
+                self.assertEqual(self.game._save_exit, "settled")
+                self.assertTrue(profile.save_failed)
+                attempts = write.call_count
+                self.frames(events=[pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F12, repeat=True, mod=0)])
+                self.assertEqual(write.call_count, attempts)
+            self.press(pygame.K_F12)
+            self.assertFalse(self.game.running)
+            self.assertFalse(profile.save_failed)
+            settle.assert_called_once_with()
+        self.assertEqual(self.manager().load_profile(profile.profile_id).tickets, tickets_before + 7)
+
     def test_the_game_starts_on_the_title_with_no_hub(self):
         self.start(["A"])
         self.assertIsInstance(self.scene, TitleScene)

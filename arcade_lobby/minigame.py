@@ -52,6 +52,10 @@ class MinigameScene(BaseScene):
         self.players = []           # the one LocalPlayer playing
         self._inputs = {}
 
+    @property
+    def control_guide(self):
+        return self.machine.id
+
     def attach_players(self, players):
         """Say who plays (the session's one player)."""
         self.players = list(players)
