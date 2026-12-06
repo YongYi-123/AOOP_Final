@@ -6,14 +6,36 @@ how to report a failed save (a console line, a log warning) and what to return.
 """
 import json
 import os
+import tempfile
+from uuid import uuid4
 
 
 def write_json_atomic(path, data, indent=None, make_dirs=False):
-    """Write `data` as JSON to `path` via `path + ".tmp"` and an atomic rename. `make_dirs` creates the folder
+    """Write `data` as JSON to `path` via a sibling temporary file and atomic rename. `make_dirs` creates the folder
     first. Raises OSError when the disk refuses."""
     if make_dirs:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=indent)
-    os.replace(tmp, path)
+    directory = os.path.dirname(path) or "."
+    stream = tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=directory, prefix=".save-", delete=False,
+    )
+    temporary = stream.name
+    try:
+        with stream:
+            json.dump(data, stream, indent=indent)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
+def archive_corrupt_save(path):
+    """Keep each unreadable save under a distinct name in the same directory."""
+    backup = f"{path}.corrupt"
+    if os.path.lexists(backup):
+        backup = f"{backup}.{uuid4().hex}"
+    os.replace(path, backup)

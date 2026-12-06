@@ -15,7 +15,6 @@ The profile also owns the daily login state (DailyRewardManager) and today's
 daily tasks (DailyTaskManager), so one save file holds everything.
 """
 import json
-import os
 import random
 import copy
 from collections import deque, namedtuple
@@ -28,7 +27,7 @@ from daily_tasks import DailyTaskManager
 from game_clock import GameClock
 from inventory import Inventory
 from rewards import RewardService
-from save_io import write_json_atomic
+from save_io import archive_corrupt_save, write_json_atomic
 from settings import (COIN_PUSHER_DAILY_TICKET_CAP, PINBALL_DAILY_TICKET_CAP, PINBALL_DAILY_TOKEN_CAP, NEON21_DAILY_TICKET_CAP, STARTING_TICKETS, STARTING_TOKENS,
                       TRANSACTION_HISTORY_SIZE)
 
@@ -997,6 +996,6 @@ class ProfileStore:
 
     def _move_aside(self):
         try:
-            os.replace(self.path, self.path + ".corrupt")
+            archive_corrupt_save(self.path)
         except OSError:
             pass

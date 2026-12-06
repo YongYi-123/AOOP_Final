@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import unittest
 from datetime import date
+from pathlib import Path
 from unittest import mock
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -229,7 +230,7 @@ class ManagerTests(TempTest):
         with mock.patch("os.replace", side_effect=OSError("disk full")):
             a.add_tokens(100, "T")                              # the write fails ...
         self.assertEqual(self.read(path)["tokens"], 15)         # ... and the old file is intact
-        self.assertEqual(len(os.listdir(os.path.join(self.root, "profiles"))), 2)   # file + leftover tmp
+        self.assertEqual(os.listdir(os.path.join(self.root, "profiles")), [f"{a.profile_id}.json"])
         a.add_tokens(1, "T")
         self.assertEqual(self.read(path)["tokens"], 116)
         self.assertFalse(any(f.endswith(".tmp") for f in os.listdir(os.path.join(self.root, "profiles"))))
@@ -279,6 +280,17 @@ class ManagerTests(TempTest):
         again = self.manager()
         p = again.load_profile(a.profile_id)
         self.assertEqual((p.tokens, p.display_name), (10, "Alice"))
+
+    def test_repeated_corruption_preserves_both_copies(self):
+        manager = self.manager()
+        profile = manager.create_profile("Alice")
+        for path in (Path(manager.profile_path(profile.profile_id)), Path(manager.index_path)):
+            for content in ("broken first", "broken second"):
+                path.write_text(content, encoding="utf-8")
+                self.manager().load_profile(profile.profile_id)
+            backups = path.parent.glob(f"{path.name}.corrupt*")
+            self.assertCountEqual([p.read_text(encoding="utf-8") for p in backups],
+                                  ["broken first", "broken second"])
 
 
 class MigrationTests(TempTest):
