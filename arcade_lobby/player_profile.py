@@ -184,6 +184,7 @@ class PlayerProfile:
         self._history = deque(history, maxlen=TRANSACTION_HISTORY_SIZE)
         self._listeners = []
         self._save_listeners = []
+        self._save_failed = False
         self._batch_depth = 0
         self._dirty = False
         self._inventory = inventory or Inventory()
@@ -818,6 +819,20 @@ class PlayerProfile:
         if callback in self._listeners:
             self._listeners.remove(callback)
 
+    @property
+    def save_failed(self):
+        """Whether the latest snapshot could not be written to disk."""
+        return self._save_failed
+
+    def _record_save_result(self, succeeded):
+        self._save_failed = not succeeded
+
+    def retry_save(self):
+        """Retry the current snapshot through autosave without replaying changes."""
+        if self._save_failed and self._save_listeners:
+            self._request_save()
+        return not self._save_failed
+
     def subscribe_save(self, callback):
         """callback() is called when the profile needs saving: after every
         change, or once when a batch() of changes ends."""
@@ -986,8 +1001,10 @@ class ProfileStore:
         try:
             write_json_atomic(self.path, profile.to_dict(), indent=4)
         except OSError as e:
+            profile._record_save_result(False)
             print(f"[save] could not write {self.path}: {e}")
             return False
+        profile._record_save_result(True)
         return True
 
     def autosave(self, profile):

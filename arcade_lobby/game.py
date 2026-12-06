@@ -21,6 +21,7 @@ from arcade_style import STYLES
 from local_session import LocalSession
 from room_scene import RoomHub
 from scene_base import SceneManager
+from save_status_ui import draw_save_status
 from settings import DEBUG, FPS, MAX_FRAME_DT, SAVE_FILE, TITLE, VIEW_H, VIEW_W
 
 
@@ -45,6 +46,7 @@ class Game:
         self.canvas = pygame.Surface((VIEW_W, VIEW_H))  # low-res pixel canvas
         self.clock = pygame.time.Clock()
         self.running = True
+        self._save_exit = None
 
         self.audio = AudioManager(prefs_path=audio_prefs)     # volumes + mute are saved there (None: not saved)
         self.audio.preload()
@@ -85,9 +87,12 @@ class Game:
         self.hub.story.opening_enabled = from_menu if opening is None else opening
         self.hub.start(replace=from_menu)
 
-    def return_to_title(self):
+    def return_to_title(self, accept_unsaved=False):
         """Leave the arcade for the title screen: the profile stays exactly as it is (saved on every change), and choosing
         it again later lands in the same arcade. A game started with one fixed profile has no title screen: it closes."""
+        if self.profile and self.profile.save_failed and not accept_unsaved:
+            self._save_exit = "title" if self.profiles else "quit"
+            return False
         if self.profiles is None or self.session is None:
             self.quit()
             return False
@@ -99,11 +104,6 @@ class Game:
             self.hub, self.session = None, None
             self.audio.switch("lobby")
 
-        profile = self.profile
-        try:
-            self.profiles.save_profile(profile)
-        except Exception:                                  # (the profile was already saved by its own autosave)
-            pass
         return self.scenes.reset(TitleScene(self, self.startup), after=teardown)
 
     def _room_debug_key(self, key):
@@ -111,11 +111,47 @@ class Game:
         takes = getattr(self.scenes.current, "takes_debug_key", None)
         return bool(takes and not self.scenes.transitioning and takes(key))
 
+    def _request_quit(self):
+        if self.profile and self.profile.save_failed:
+            self._save_exit = "quit"
+            return
+        self.scenes.quit()
+        if self.profile and self.profile.save_failed:
+            self._save_exit = "settled"
+        else:
+            self.quit(settled=True)
+
+    def _handle_save_keys(self, event):
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_F12:
+            if self.profile and self.profile.save_failed:
+                if self.profile.retry_save():
+                    if self._save_exit == "settled":
+                        self.quit(settled=True)
+                    self._save_exit = None
+                return True
+        if not self._save_exit:
+            return False
+        if event.type == pygame.KEYDOWN and not getattr(event, "repeat", False):
+            choice = self._save_exit
+            if event.key == pygame.K_ESCAPE and choice != "settled":
+                self._save_exit = None
+            elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                self._save_exit = None
+                if choice == "title":
+                    self.return_to_title(accept_unsaved=True)
+                else:
+                    self.quit(settled=choice == "settled")
+        return True
+
     def step(self, events, dt):
         """Process one frame. Separate from run() so it can be driven by tests."""
         for event in events:
+            if not self.running:
+                break
+            if self._handle_save_keys(event):
+                continue
             if event.type == pygame.QUIT:
-                self.quit()
+                self._request_quit()
             else:
                 if self.display.handle_event(event):             # resize / maximise / minimise: dealt with once
                     continue
@@ -157,7 +193,10 @@ class Game:
                         self.audio.toggle_mute()
                         self.volume_toast = 2.0
                 self.scenes.handle_event(event)
-        self.scenes.update(dt)
+        if not self.running:
+            return
+        if not self._save_exit:
+            self.scenes.update(dt)
         self.audio.update(dt)
         self.audio.sync_scenes(self.scene_keys())
         self.audio.switch(self.music_for(self.scenes.stack))
@@ -173,6 +212,8 @@ class Game:
             self._draw_volume_toast()
         elif self.audio.muted or not self.audio.enabled:
             self._draw_audio_badge()
+        if self._save_exit or (self.profile and self.profile.save_failed):
+            draw_save_status(self.screen, self._save_exit)
 
     @staticmethod
     def music_for(scenes):
@@ -257,12 +298,13 @@ class Game:
         self.screen.fill((14, 8, 34), rect.inflate(4 * px, 2 * px))
         self.screen.blit(img, rect)
 
-    def quit(self):
+    def quit(self, settled=False):
         """Close the program; scenes settle anything still in progress (e.g.
         a paid minigame) so its tokens are not lost."""
         if self.running:
             self.running = False
-            self.scenes.quit()
+            if not settled:
+                self.scenes.quit()
             self.audio.stop()
             import cat_voice
             if cat_voice.master_gain is self._cat_gain:

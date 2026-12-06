@@ -292,6 +292,23 @@ class ManagerTests(TempTest):
             self.assertCountEqual([p.read_text(encoding="utf-8") for p in backups],
                                   ["broken first", "broken second"])
 
+    def test_save_can_retry_latest_progress_without_replaying_rewards(self):
+        manager = self.manager()
+        profile = manager.create_profile("Alice")
+        with mock.patch("player_profile.write_json_atomic", side_effect=OSError("disk full")):
+            profile.add_tokens(3)
+            self.assertTrue(profile.save_failed)
+            self.assertFalse(profile.retry_save())
+            profile.add_tickets(7)
+            self.assertFalse(profile.retry_save())
+        self.assertEqual(self.manager().load_profile(profile.profile_id).tokens, 10)
+        self.assertTrue(profile.retry_save())
+        self.assertFalse(profile.save_failed)
+        self.assertTrue(profile.retry_save())
+        reloaded = self.manager().load_profile(profile.profile_id)
+        self.assertEqual((reloaded.tokens, reloaded.tickets), (13, 7))
+        self.assertEqual(reloaded.to_dict(), profile.to_dict())
+
 
 class MigrationTests(TempTest):
     OLD = {"version": 2, "tokens": 23, "tickets": 140, "total_games_played": 6,
@@ -467,6 +484,25 @@ class ListScrollTests(FlowTest):
 
 
 class StartupFlowTests(FlowTest):
+    def test_failed_autosave_warns_on_window_close_and_can_retry(self):
+        self.start(["Alice"])
+        self.go(pygame.K_RETURN, pygame.K_RETURN)
+        profile = self.game.profile
+        with mock.patch("player_profile.write_json_atomic", side_effect=OSError("disk full")):
+            profile.add_tokens(4)
+            self.frames(events=[pygame.event.Event(pygame.QUIT)])
+            self.assertTrue(self.game.running)
+            self.assertEqual(self.game._save_exit, "quit")
+            self.press(pygame.K_F12)
+            self.assertTrue(profile.save_failed)
+            self.press(pygame.K_ESCAPE)
+            self.assertIsNone(self.game._save_exit)
+        self.press(pygame.K_F12)
+        self.assertFalse(profile.save_failed)
+        self.frames(events=[pygame.event.Event(pygame.QUIT)])
+        self.assertFalse(self.game.running)
+        self.assertEqual(self.manager().load_profile(profile.profile_id).tokens, profile.tokens)
+
     def test_the_game_starts_on_the_title_with_no_hub(self):
         self.start(["A"])
         self.assertIsInstance(self.scene, TitleScene)
