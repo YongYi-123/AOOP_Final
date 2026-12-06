@@ -237,6 +237,8 @@ AOOP_Final/
 ## Testing and Quality Assurance
 
 ```bash
+python -m pip install pytest       # optional alternative test runner
+python -m pytest                   # from the repository root
 python run_tests.py                 # every suite, headless, a minute or two
 python run_tests.py arcade_lobby    # one suite
 ```
