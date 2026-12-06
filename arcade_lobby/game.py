@@ -23,6 +23,7 @@ from local_session import LocalSession
 from room_scene import RoomHub
 from scene_base import SceneManager
 from save_status_ui import draw_save_status
+from quest_ui import QuestLogUI
 from settings import DEBUG, FPS, MAX_FRAME_DT, SAVE_FILE, TITLE, VIEW_H, VIEW_W
 
 
@@ -226,7 +227,11 @@ class Game:
         elif self.audio.muted or not self.audio.enabled:
             self._draw_audio_badge()
         if self._save_exit or (self.profile and self.profile.save_failed):
-            draw_save_status(self.screen, self._save_exit)
+            scene = self.scenes.current
+            footer = getattr(scene, "room_id", None) in ("arcade_floor", "prize_plaza") or isinstance(
+                getattr(scene, "modal", None), QuestLogUI,
+            )
+            draw_save_status(self.screen, self._save_exit, footer=footer)
 
     @staticmethod
     def music_for(scenes):

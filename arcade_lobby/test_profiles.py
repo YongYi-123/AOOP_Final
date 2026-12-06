@@ -483,6 +483,27 @@ class ListScrollTests(FlowTest):
         self.frames(2)                                           # draws without error
 
 
+class SaveWarningLayoutTests(unittest.TestCase):
+    def test_footer_keeps_arcade_hud_and_quest_log_clear(self):
+        from display import compute_layout
+        from save_status_ui import draw_save_status, save_warning_rect
+
+        for window in ((320, 240), (400, 300), (800, 600), (1280, 720), (1920, 1080)):
+            for scaling in ("integer", "fit"):
+                with self.subTest(window=window, scaling=scaling):
+                    layout = compute_layout(window, scaling)
+                    surface = pygame.Surface(layout.screen_size)
+                    warning = save_warning_rect(surface, footer=True)
+                    protected = [(0, 0, 400, 54), (0, 245, 112, 55),
+                                 (303, 245, 97, 55), (20, 10, 360, 280)]
+                    for x, y, width, height in protected:
+                        area = pygame.Rect(x * layout.scale, y * layout.scale,
+                                           width * layout.scale, height * layout.scale)
+                        self.assertFalse(warning.colliderect(area))
+                    self.assertTrue(surface.get_rect().contains(warning))
+                    draw_save_status(surface, footer=True)
+
+
 class StartupFlowTests(FlowTest):
     def test_failed_autosave_warns_on_window_close_and_can_retry(self):
         self.start(["Alice"])
