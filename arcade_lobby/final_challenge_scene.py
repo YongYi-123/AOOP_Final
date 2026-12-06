@@ -322,7 +322,8 @@ class FinalChallengeScene(BaseScene):
                 self.film_paused = not self.film_paused
             return
         if self.dialogue:
-            self.dialogue.handle_event(event)
+            if not getattr(event, "repeat", False):
+                self.dialogue.handle_event(event)
             if self.dialogue.closed:
                 self.dialogue = None
             return
@@ -374,7 +375,7 @@ class FinalChallengeScene(BaseScene):
         elif self.panel == "slot" and action == "ok":
             self.mark("guarded")
             self.open(None)
-            self.say(("MIAO MEOW", "I'll stay here. Go outside, then come back if you want to."))
+            self.say(("MIAO MEOW", "I'll stay here. Step past the gate, then come back if you want to."))
         elif self.panel == "choice":
             self.handle_choice(action)
         elif self.panel == "consent" and action == "ok":
@@ -450,24 +451,23 @@ class FinalChallengeScene(BaseScene):
         self.avatar.prompt.update(dt, point, station.prompt if station else None)
 
     def update_exit_walk(self, previous_y):
-        if self.room == "service" and "guarded" in self.progress and self.avatar.y >= 272:
-            self.move_rooms("corridor", (200, 39), "down")
+        if self.room == "service" and "guarded" in self.progress:
+            if "consented" in self.progress and self.avatar.y >= 272:
+                self.move_rooms("corridor", (200, 39), "down")
+            elif not self.verified and self.avatar.y >= 272:
+                self.outside = True
+            elif self.outside and not self.verified and self.avatar.y <= 244:
+                self.verified = True
+                self.open("choice")
+                self.say(("CORE", "Exit confirmed. Entry confirmed. Same player."),
+                         ("MIAO MEOW", "See? They came back on their own."))
         elif self.room == "corridor":
             if previous_y < 251 <= self.avatar.y and not self.finished:
-                if "consented" in self.progress:
-                    self.open("farewell")
-                    self.say(("MIAO MEOW", "Kevin used to leave this light on for the last player."),
-                             ("MIAO MEOW", "I think we can leave it on for the next one, too."))
-                elif not self.outside:
-                    self.outside = True
-                    self.say(("CORE", "Exit confirmed. You can come back whenever you like."))
+                self.open("farewell")
+                self.say(("MIAO MEOW", "Kevin used to leave this light on for the last player."),
+                         ("MIAO MEOW", "I think we can leave it on for the next one, too."))
             elif self.avatar.y <= 23:
                 self.move_rooms("service", (200, 243), "up")
-                if self.outside and not self.verified and "consented" not in self.progress:
-                    self.verified = True
-                    self.open("choice")
-                    self.say(("CORE", "Entry confirmed. Same player."),
-                             ("MIAO MEOW", "See? They came back on their own."))
 
     def draw(self, surface):
         if self.film is not None:
@@ -480,11 +480,11 @@ class FinalChallengeScene(BaseScene):
         elif self.room == "service":
             art.draw_portal(surface, "guarded" in self.progress, "isolated" in self.progress)
             if "guarded" in self.progress:
-                art.label(surface, "THE LAST ROW", 200, 267, art.AMBER)
-        if self.room != "corridor" or "consented" in self.progress:
-            companion = self.companions[self.room]
-            cat = companion.image(1)
-            surface.blit(cat, cat.get_rect(midbottom=(round(companion.x), round(companion.y))))
+                sign = "THE LAST ROW" if "consented" in self.progress else "TEST THRESHOLD"
+                art.label(surface, sign, 200, 267, art.AMBER)
+        companion = self.companions[self.room]
+        cat = companion.image(1)
+        surface.blit(cat, cat.get_rect(midbottom=(round(companion.x), round(companion.y))))
         self.avatar.draw(surface)
         if self.dialogue:
             self.dialogue.draw(surface)
@@ -497,8 +497,7 @@ class FinalChallengeScene(BaseScene):
                 self.avatar.prompt.draw(surface, self.time, [self.nearby.rect], below_first=True)
             footer = "E INTERACT    TAB EVIDENCE    ESC LEAVE"
             if self.room == "corridor":
-                footer = ("WALK TO THE LIGHT" if "consented" in self.progress or not self.outside
-                          else "WALK BACK TO THE SERVICE ROOM")
+                footer = "WALK TO THE LIGHT    /    BACK TO SERVICE ABOVE"
             art.label(surface, footer, 200, 289)
         if self.room_fade:
             self.fade_overlay.set_alpha(round(130 * self.room_fade / 0.20))
