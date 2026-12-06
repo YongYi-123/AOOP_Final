@@ -256,6 +256,39 @@ class FinalLockTests(TrialDriver, unittest.TestCase):
         tap(pygame.K_ESCAPE)
         self.assertIsNone(room.panel)
 
+    def test_farewell_can_be_cancelled_and_reentered_without_skipping_dialogue(self):
+        game = build_preview(last_row=True)
+        self.addCleanup(game.quit)
+        room = game.scenes.current
+        room.avatar.x, room.avatar.y = 200, 247
+        room.avatar.held[:] = [pygame.K_DOWN]
+        for _ in range(10):
+            room.update(1 / 60)
+        dialogue = room.dialogue
+        self.assertIsNotNone(dialogue)
+        repeat = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e, mod=0, repeat=True)
+        for _ in range(8):
+            room.handle_event(repeat)
+        self.assertIs(room.dialogue, dialogue)
+        self.assertEqual(dialogue.index, 0)
+        for _ in range(8):
+            if room.dialogue is None:
+                break
+            room.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e, mod=0))
+        self.assertEqual(room.panel, "farewell")
+        room.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0))
+        room.update(1 / 60)
+        self.assertIsNone(room.panel)
+        self.assertFalse(room.manager.trial_done("trial_03"))
+        room.avatar.held[:] = [pygame.K_UP]
+        for _ in range(12):
+            room.update(1 / 60)
+        self.assertLess(room.avatar.y, 251)
+        room.avatar.held[:] = [pygame.K_DOWN]
+        for _ in range(25):
+            room.update(1 / 60)
+        self.assertEqual(room.panel, "farewell")
+
     def test_version_two_guardian_checkpoint_reloads_before_corridor_unlock(self):
         fixture = build_preview()
         self.addCleanup(fixture.quit)

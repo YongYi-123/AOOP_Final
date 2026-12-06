@@ -306,7 +306,7 @@ class FinalChallengeScene(BaseScene):
             self.game.session.dispatch(GameEvent("secret_trial_done", self.owner.player_id, key=TRIAL_ID))
         self.manager.save_trial_progress(TRIAL_ID, {})
         self.finished = True
-        self.open(CompletePanel(first, number=3, title=TITLE))
+        self.open(CompletePanel(first, number=3, title=TITLE, return_label="BACK TO TERMINAL"))
 
     def handle_event(self, event):
         if event.type == pygame.WINDOWFOCUSLOST:
@@ -527,7 +527,7 @@ class FinalChallengeScene(BaseScene):
         elif panel == "farewell":
             title = "THE LAST ROW"
             lines = ("THE DOOR WILL BE HERE WHENEVER YOU COME BACK.",)
-            footer = "E RETURN TO THE ARCADE"
+            footer = "E COMPLETE TRIAL    ESC BACK"
         elif panel == "sync":
             title = f"SYNCHRONIZE CAMERAS    OFFSET {self.offset:+}"
             art.draw_traces(surface, self.tick, self.offset)

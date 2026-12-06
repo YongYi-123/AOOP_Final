@@ -7,7 +7,7 @@ Enter Legacy Terminal through the hidden code at VEND-O-MATIC. Trial 03 requires
 1. Investigate the tournament hall. Read the evidence, scan the foyer with Grey Pixel, and synchronize the camera records to reconstruct the lockdown. Identify what triggered it to unlock the service door.
 2. In the service room, read the wiring diagram and motor tag. Isolate the safety circuit, use the manual release, and install the Guardian.
 3. Step past the threshold and walk back to verify that the gate stays open. Accept the final protocol to open **THE LAST ROW**.
-4. Follow the warm lights down the corridor. The opening-night photo is optional, and the cabinets are part of the room's scenery. Step into the light, hear Miao's farewell, and confirm the return to earn the Memory Fragment.
+4. Follow the warm lights down the corridor. The opening-night photo is optional, and the cabinets are part of the room's scenery. Step into the light, hear Miao's farewell, and confirm to earn the Memory Fragment. The completion card returns to the Legacy Terminal. Press **Esc** there to return to the Arcade Floor.
 
 Use **E / Enter** to interact, arrows to change panel selections, **Tab** to review clues, and **Esc** to close a panel. **Space** pauses a recording. Investigation checkpoints are saved to the current profile. A completed trial can be replayed from the beginning.
 
