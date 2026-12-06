@@ -247,6 +247,82 @@ def draw_portal(surface, raised, lit):
     label(surface, "EXIT", 200, 236, TEAL if lit else AMBER)
 
 
+CORRIDOR_CABINETS = (
+    (pygame.Rect(55, 48, 34, 54), (138, 83, 83), False),
+    (pygame.Rect(79, 116, 32, 51), (105, 121, 108), False),
+    (pygame.Rect(312, 60, 33, 52), (86, 145, 153), True),
+    (pygame.Rect(290, 131, 31, 49), (123, 91, 141), True),
+    (pygame.Rect(107, 188, 28, 44), (142, 101, 65), True),
+    (pygame.Rect(271, 186, 28, 44), (144, 80, 114), False),
+)
+CORRIDOR_TOOLS = pygame.Rect(48, 179, 28, 18)
+CORRIDOR_PHOTO = pygame.Rect(135, 126, 33, 13)
+# The two passages align with the service door and the illuminated exit.
+CORRIDOR_SOLIDS = (
+    pygame.Rect(0, 0, 45, 300), pygame.Rect(355, 0, 45, 300),
+    pygame.Rect(45, 0, 126, 29), pygame.Rect(229, 0, 126, 29),
+    pygame.Rect(45, 241, 126, 59), pygame.Rect(229, 241, 126, 59),
+    *(rect for rect, _, _ in CORRIDOR_CABINETS),
+    desk_bounds(CORRIDOR_TOOLS), desk_bounds(CORRIDOR_PHOTO),
+)
+
+
+def corridor_surface():
+    surface = pygame.Surface((400, 300))
+    surface.fill((30, 23, 38))
+    surface.fill((51, 36, 50), (45, 21, 310, 265))
+    pygame.draw.polygon(surface, (79, 52, 60), [(86, 22), (314, 22), (254, 286), (146, 286)])
+    for y in (24, 49, 75, 104, 130, 155, 176, 195, 212, 228, 243, 257, 271, 284):
+        width = 114 - (y - 22) * 60 // 264
+        pygame.draw.line(surface, (107, 70, 73), (200 - width, y), (200 + width, y))
+    for start, end in (((86, 22), (146, 286)), ((314, 22), (254, 286))):
+        pygame.draw.line(surface, (156, 94, 74), start, end, 2)
+    for y, left, right in ((49, 94, 306), (106, 107, 293), (162, 123, 277), (210, 135, 265)):
+        for x in (left, right):
+            _warm_pool(surface, x, y + 16, 100, 60, (255, 177, 83))
+            surface.fill((128, 79, 69), (x - 1, y - 10, 2, 8))
+            pygame.draw.polygon(surface, (183, 117, 72),
+                                [(x - 5, y - 6), (x + 5, y - 6), (x + 8, y), (x - 8, y)])
+            surface.fill((255, 222, 140), (x - 6, y, 12, 2))
+    for rect, color, powered in CORRIDOR_CABINETS:
+        sprite = tournament.cabinet(color, "attract", on=powered)
+        _shadow(surface, rect.centerx, rect.bottom, rect.width)
+        surface.blit(pygame.transform.scale(sprite, rect.size), rect)
+        if not powered:
+            surface.blit(tournament.out_of_order_sign(), (rect.x + 5, rect.y + 17))
+    _desk(surface, CORRIDOR_TOOLS, (137, 88, 69), (79, 50, 66), "TOOLS")
+    _desk(surface, CORRIDOR_PHOTO, (154, 110, 76), (98, 60, 69), "PHOTO")
+    pygame.draw.rect(surface, WHITE, (142, 116, 14, 9))
+    surface.fill((119, 86, 104), (144, 117, 10, 6))
+    for offset, tint in enumerate((AMBER, TEAL, PINK)):
+        pygame.draw.circle(surface, tint, (146 + 3 * offset, 120), 1)
+    for x, color in ((51, AMBER), (59, TEAL), (67, PINK)):
+        pygame.draw.line(surface, color, (x, 184), (x + 7, 190), 2)
+        pygame.draw.circle(surface, WHITE, (x, 184), 2, 1)
+    pygame.draw.circle(surface, (149, 98, 112), (321, 210), 13, 2)
+    pygame.draw.circle(surface, (149, 98, 112), (321, 210), 9, 2)
+    for y in (70, 104, 138, 172):
+        pygame.draw.lines(surface, (237, 185, 124), False,
+                          [(195, y), (200, y + 4), (205, y)], 1)
+    _draw_corridor_exit(surface)
+    label(surface, "SERVICE", 200, 25, WHITE)
+    label(surface, "THE LAST ROW", 200, 8, AMBER)
+    return surface
+
+
+def _draw_corridor_exit(surface):
+    _warm_pool(surface, 200, 263, 142, 51, (255, 204, 121))
+    frame = pygame.Rect(163, 210, 74, 49)
+    pygame.draw.rect(surface, (67, 42, 54), frame, border_radius=10)
+    pygame.draw.rect(surface, (173, 110, 76), frame.inflate(-4, -4), 2, border_radius=8)
+    opening = pygame.Rect(171, 219, 58, 39)
+    pygame.draw.rect(surface, (255, 218, 153), opening, border_radius=5)
+    pygame.draw.rect(surface, (255, 244, 199), opening.inflate(-12, 0), border_radius=4)
+    pygame.draw.polygon(surface, (184, 126, 96), [(171, 254), (229, 254), (249, 286), (151, 286)])
+    pygame.draw.polygon(surface, (237, 170, 107), [(180, 256), (220, 256), (235, 286), (165, 286)])
+    label(surface, "EXIT", 200, 201, WHITE)
+
+
 def draw_traces(surface, tick, shift):
     for i, (name, flash, event, local, color) in enumerate((
         ("STAGE RECORDER", STAGE_FLASH, STAGE_CLEAR, tick, PINK),

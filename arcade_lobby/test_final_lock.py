@@ -50,7 +50,7 @@ class TrialDriver:
 
         def walk(key, condition):
             game.step([pygame.event.Event(pygame.KEYDOWN, key=key, mod=0)], 1 / 60)
-            for _ in range(120):
+            for _ in range(300):
                 if condition():
                     break
                 game.step([], 1 / 60)
@@ -155,12 +155,30 @@ class TrialDriver:
         tap(pygame.K_ESCAPE)
         visit(room, "lever")
         tap(pygame.K_e)
+        room.avatar.x, room.avatar.y = 200, 228
+        game.step([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN, mod=0)], 1 / 60)
+        for _ in range(80):
+            game.step([], 1 / 60)
+        game.step([pygame.event.Event(pygame.KEYUP, key=pygame.K_DOWN)], 1 / 60)
+        self.assertEqual(room.room, "service")
+        self.assertLess(room.avatar.y, 272)
         visit(room, "slot")
         tap(pygame.K_e)
         read_dialogue(room)
         self.assertFalse(room.verified)
         room.avatar.x, room.avatar.y = 200, 236
+        walk(pygame.K_DOWN, lambda: room.room == "corridor")
+        self.assertEqual({station.key for station in room.stations}, {"last_row_photo"})
+        walk(pygame.K_UP, lambda: room.room == "service")
+        self.assertFalse(room.verified)
+        walk(pygame.K_DOWN, lambda: room.room == "corridor")
+        visit(room, "last_row_photo")
+        self.assertEqual(room.panel, ("optional", "last_row_photo"))
+        self.assertNotIn("last_row_photo", room.clues)
+        tap(pygame.K_ESCAPE)
+        room.avatar.x = 200
         walk(pygame.K_DOWN, lambda: room.outside)
+        read_dialogue(room)
         walk(pygame.K_UP, lambda: room.verified)
         read_dialogue(room)
         tap(pygame.K_e)
@@ -169,6 +187,23 @@ class TrialDriver:
         tap(pygame.K_DOWN)
         tap(pygame.K_e)
         read_dialogue(room)
+        tap(pygame.K_e)
+        read_dialogue(room)
+        self.assertIn("consented", room.progress)
+        self.assertFalse(manager.trial_done("trial_03"))
+        tap(pygame.K_ESCAPE)
+        tap(pygame.K_RIGHT)
+        tap(pygame.K_e)
+        self.wait_for_scene(game, LegacyTerminalScene)
+        tap(pygame.K_e)
+        room = self.wait_for_scene(game, FinalChallengeScene)
+        self.assertIn("consented", room.progress)
+        visit(room, "service_door")
+        room.avatar.x, room.avatar.y = 200, 236
+        walk(pygame.K_DOWN, lambda: room.room == "corridor")
+        walk(pygame.K_DOWN, lambda: room.panel == "farewell")
+        read_dialogue(room)
+        self.assertFalse(manager.trial_done("trial_03"))
         tap(pygame.K_e)
         self.assertTrue(manager.trial_done("trial_03"))
         self.assertTrue(manager.has_memory_fragment("trial_03"))
@@ -217,6 +252,28 @@ class FinalLockTests(TrialDriver, unittest.TestCase):
         room.open("notes")                  # notes opened from the world still close to the world
         tap(pygame.K_ESCAPE)
         self.assertIsNone(room.panel)
+
+    def test_corridor_cabinets_and_tables_block_the_player(self):
+        game = build_preview(last_row=True)
+        self.addCleanup(game.quit)
+        room = game.scenes.current
+        self.assertEqual(room.room, "corridor")
+        fixtures = [rect for rect, _, _ in art.CORRIDOR_CABINETS]
+        fixtures += [art.desk_bounds(art.CORRIDOR_TOOLS), art.desk_bounds(art.CORRIDOR_PHOTO)]
+        for fixture in fixtures:
+            with self.subTest(rect=fixture):
+                left_side = fixture.centerx < 200
+                edge = fixture.right if left_side else fixture.left
+                clearance = room.avatar.FEET_W // 2 + 2
+                room.avatar.x = edge + clearance if left_side else edge - clearance
+                room.avatar.y = fixture.centery + room.avatar.FEET_H // 2
+                room.avatar.held[:] = [pygame.K_LEFT if left_side else pygame.K_RIGHT]
+                self.assertEqual(room.avatar.feet.collidelist(art.CORRIDOR_SOLIDS), -1)
+                for _ in range(35):
+                    room.update(1 / 60)
+                    self.assertFalse(room.avatar.feet.colliderect(fixture))
+                touch = room.avatar.feet.left if left_side else room.avatar.feet.right
+                self.assertLessEqual(abs(touch - edge), 1)
 
     def test_walk_cannot_cross_furniture_from_either_side(self):
         game = build_preview()

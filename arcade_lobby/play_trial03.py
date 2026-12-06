@@ -1,6 +1,7 @@
 """Open The Final Lock with a disposable profile through the Legacy Terminal."""
 import argparse
 
+from final_challenge_scene import CHECKPOINTS, PROGRESS_VERSION, TRIAL_ID, FinalChallengeScene
 from game import Game
 from legacy_terminal import LegacyTerminalScene
 from local_session import LocalSession
@@ -9,7 +10,7 @@ from quests import SECRET_ITEM_CLAW, SECRET_ITEM_DUNGEON, SECRET_ITEM_RETRO_RACE
 from vending_ui import VendingScene
 
 
-def build_preview(vending=False):
+def build_preview(vending=False, last_row=False):
     profile = PlayerProfile(profile_id="trial03-test", display_name="TESTER")
     profile.set_story({
         "opening_done": True,
@@ -32,13 +33,23 @@ def build_preview(vending=False):
         terminal.index = 2
         terminal.time = terminal.boot_time
         game.scenes.push(terminal, fade=False)
+        if last_row:
+            manager.save_trial_progress(TRIAL_ID, {
+                "version": PROGRESS_VERSION, "checkpoints": list(CHECKPOINTS),
+            })
+            room = FinalChallengeScene(game, game.session.primary)
+            game.scenes.push(room, fade=False)
+            room.move_rooms("corridor", (200, 39), "down")
     return game
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--vending", action="store_true", help="start at VEND-O-MATIC and enter the hidden code")
-    build_preview(parser.parse_args().vending).run()
+    route = parser.add_mutually_exclusive_group()
+    route.add_argument("--last-row", action="store_true", help="jump to the final walk in THE LAST ROW")
+    route.add_argument("--vending", action="store_true", help="start at VEND-O-MATIC and enter the hidden code")
+    args = parser.parse_args()
+    build_preview(vending=args.vending, last_row=args.last_row).run()
 
 
 if __name__ == "__main__":
