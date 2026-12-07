@@ -7,7 +7,7 @@
 
 **Neon Corner Arcade** 是一款用 **pygame-ce** 寫成的單人、俯視角像素風「街機大廳」遊戲：玩家在三個相連的房間（HOME / ARCADE FLOOR / PRIZE PLAZA）之間走動，用 **Tokens** 玩八款街機小遊戲、賺 **Tickets**、換獎品、布置房間，並在過程中發現一條隱藏的主線故事（三章 + 三個「Secret Trial」密室 + 終章 THE LOST SIGNAL）。
 
-課程脈絡：NYCU AOOP（Advanced Object-Oriented Programming）期末專題。repo 內**沒有**課程要求或評分標準文件（已搜尋 `*.md`），所以評分權重、時間限制、繳交格式一律列入 [QUESTIONS_FOR_TA.md](QUESTIONS_FOR_TA.md)。
+課程脈絡：NYCU AOOP（Advanced Object-Oriented Programming）期末專題。repo 內**沒有**課程要求或評分標準文件（已搜尋 `*.md`），所以評分權重、概念清單、揭露格式（時間規則已公布：8 分鐘＋2 分鐘 Q&A）一律列入 [QUESTIONS_FOR_TA.md](QUESTIONS_FOR_TA.md)。
 
 ## 2. 設計理念
 

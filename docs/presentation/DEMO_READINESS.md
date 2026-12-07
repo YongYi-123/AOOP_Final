@@ -12,7 +12,7 @@
 | 終章端到端 | ✅ **22/22 檢查通過**、23 張截圖（30 秒） | `python verify_finale.py <tmp>`：用真實按鍵事件從 Legacy Terminal 跑到開門、片尾、存檔、重載；**前置六個目標是狀態設定，不是人工試玩**（腳本自己有註明） |
 | 啟動 | ✅ `python main.py`（dummy 視訊/音訊）運行 8 秒無例外、無錯誤輸出（被 `timeout` 終止） | 只證明能啟動，**沒有人看過畫面** |
 | 預備存檔工具 | ✅ `prepare_demo_save.py live` / `finale` 在 throw-away 資料夾建立 profile；重複建立會拒絕；真實 `saves/` 未被改動 | |
-| 機台進出流程 | ✅ headless 探針：進入機台→立即離開，Token −1、遊玩次數 +1、教學任務由 `arcade_explorer` 前進到 `earn_some_rewards` | 見 DEMO_SCRIPT A4/A5 |
+| 機台進出流程 | ✅ headless 探針：進入機台→立即離開，Token −1、遊玩次數 +1、教學任務由 `arcade_explorer` 前進到 `earn_some_rewards` | 見 DEMO_SCRIPT D2–D5。補充：賽車需 ESC→Q 離開，Cat Maze 遊玩中 ESC 只是暫停；中途離開 0 張 Ticket 但仍計一次遊玩 |
 | 全部 7 台機台可建立 adapter | ✅ `create_minigame_scene` 對 7 個機台皆回傳真實 scene（`failed == False`）；Arcade Floor 沒有殘留的 `SOON` 空機台 | 探針 |
 | 沒有未提交的遊戲程式碼 | ✅ `git status` 僅有 README、`docs/` 的未追蹤項目（不屬於我；是其他並行 session 或你們的工作） | 見 §3 P0-3 |
 
@@ -46,7 +46,7 @@
 | **P0-3** | **凍結版本**：目前仍有其他並行 session 與未提交變更在改同一棵樹（例如 `README.md` 有大量修改、`docs/tools/`、`docs/assets/` 未追蹤） | 彩排與報告用的版本不同，就失去驗證意義 | 彩排前先 `git status` 確認乾淨；建一個 `git tag demo-freeze`（或專用分支）；之後只改文件，不改程式 |
 | **P0-4** | **存檔備份與 Demo 存檔**：`saves/` 被 `.gitignore` 排除，沒有備份就沒有版本控制 | Demo 中任何操作都可能改動存檔 | DEMO_SCRIPT P2–P3：先備份、再用 `prepare_demo_save.py` 建立 DEMO profile；Demo 時只用 DEMO profile |
 | **P0-5** | **AI 輔助開發與貢獻的揭露內容需由兩位組員確認**（git 中有 `Codex` 作者、`claude/` 分支名；其餘無紀錄） | 學術誠信；避免被質疑 | 完成 TEAM_CONTRIBUTIONS §6 的清單；依 TA 回覆調整格式 |
-| **P0-6** | **向 TA 確認**：報告時間、是否可用預設存檔/預錄影片、是否要展示原始碼與 UML | 決定簡報與 Demo 策略 | 見 QUESTIONS_FOR_TA（週一） |
+| **P0-6** | **向 TA 確認**：是否可用預設存檔/預錄影片、UML 與程式碼片段呈現方式、OOP 比例（時間 8+2 分鐘已公布） | 決定簡報與 Demo 策略 | 見 QUESTIONS_FOR_TA（週一） |
 
 > 在已執行的所有檢查中，**沒有發現需要在報告前修改的程式 bug**（測試全綠、bot 流程全綠）。這不等於沒有 bug：手感、視覺、長時間遊玩未被檢查。
 
