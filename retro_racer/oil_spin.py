@@ -1,5 +1,5 @@
 """Oil-specific temporary control loss, independent of base driving physics."""
-from effects import SlowEffect
+from .effects import SlowEffect
 
 
 class OilSpinEffect(SlowEffect):

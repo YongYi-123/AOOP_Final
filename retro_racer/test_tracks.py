@@ -5,7 +5,7 @@ import os
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
-from tracks import TRACKS, CURVE_GAIN
+from retro_racer.tracks import TRACKS, CURVE_GAIN
 
 
 class RouteTests(unittest.TestCase):
@@ -52,9 +52,9 @@ class RouteTests(unittest.TestCase):
 
 class RoadRouteTests(unittest.TestCase):
     def test_road_uses_exact_route_curves_and_updates_markers(self):
-        from road import Road
-        from theme import SUBURBS
-        import settings as S
+        from retro_racer.road import Road
+        from retro_racer.theme import SUBURBS
+        from retro_racer import settings as S
         for track in TRACKS:
             route = track.build(S.SEGMENT_LENGTH)
             road = Road(SUBURBS, route=route)
@@ -66,8 +66,8 @@ class RoadRouteTests(unittest.TestCase):
             self.assertEqual(road.segment_at(road.length).index, 0)
 
     def test_scenery_and_marker_switch_preserve_geometry(self):
-        from road import Road
-        from theme import SUBURBS, BEACH
+        from retro_racer.road import Road
+        from retro_racer.theme import SUBURBS, BEACH
         road = Road(SUBURBS)
         before = [(s.z, s.curve) for s in road.segments]
         road.apply(BEACH, markers=False)

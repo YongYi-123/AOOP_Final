@@ -136,6 +136,8 @@ class BaseRoomScene(BaseScene):
         # everything the player can walk up to and press E on
         # (Miao Meow is not in this fixed list: she moves, and is only there while she is in the room; see _candidates)
         self.interactables = self.machines + [p for p in self.props if isinstance(p, Station) and not isinstance(p, MiaoMeow)]
+        from visitors import make_crowd
+        self.crowd = make_crowd(self)           # the people who come back once the arcade is reopened (THE LOST SIGNAL)
 
         self.dialogue = None
         self.popup = None       # the daily login bonus (HOME)
@@ -479,6 +481,7 @@ class BaseRoomScene(BaseScene):
         coupons = profile.inventory.get_quantity(FREE_PLAY_COUPON)
         details = [(f"COST: {machine.cost_label}", Col.YELLOW),
                    (f"TOKENS: {profile.tokens}", Col.TEXT_MUTED if affordable else Col.MAGENTA)]
+        details.append(("F2: CONTROLS INSIDE CABINET", Col.CYAN))
         if coupons:
             details.append((f"FREE PLAY COUPONS: {coupons}", Col.GREEN))
         self.dialogue = DialogueBox(
@@ -672,6 +675,7 @@ class BaseRoomScene(BaseScene):
         for m in self.machines:
             m.update(dt)
         self.update_room(dt)
+        self.crowd.update(dt)
 
         for p in self.players:
             if p.activating:
@@ -741,12 +745,14 @@ class BaseRoomScene(BaseScene):
         player = player or self.player
         feet = player.feet
         close = [m for m in self._candidates() if m.zone.colliderect(feet)]
-        return min(close, key=lambda m: abs(m.rect.centerx - player.x), default=None)
+        things = [m for m in close if not getattr(m, "is_visitor", False)] or close     # a visitor never steals a machine's prompt
+        return min(things, key=lambda m: abs(m.rect.centerx - player.x), default=None)
 
     def _candidates(self):
         """Everything the player could press E on right now: the fixed machines and stations, plus Miao Meow while she is here."""
         miao = getattr(self, "miao", None)
-        return self.interactables + [miao] if miao is not None and miao.present else self.interactables
+        found = self.interactables + [miao] if miao is not None and miao.present else list(self.interactables)
+        return found + self.crowd.talkers()
 
     SIGN_BAND = 12      # the marquee strip across the top of every cabinet / station sprite
 
@@ -762,7 +768,7 @@ class BaseRoomScene(BaseScene):
 
     # ------------------------------------------------------------ draw
     def drawables(self):
-        return self.props + self.machines
+        return self.props + self.machines + self.crowd.things()
 
     def draw(self, surf):
         self.renderer.draw_background(surf)

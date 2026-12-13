@@ -5,8 +5,8 @@ rules for placing roadside objects. Adding a theme means adding one TrackTheme e
 """
 from dataclasses import dataclass, field
 import pygame
-import assets
-from assets import LayerSpec, SunSpec, YELLOW, ORANGE
+from . import assets
+from .assets import LayerSpec, SunSpec, YELLOW, ORANGE
 
 
 @dataclass

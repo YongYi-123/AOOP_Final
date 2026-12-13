@@ -1,12 +1,12 @@
 """Hud: all 2D overlay drawing in a chunky arcade style (pixel fonts, outlined text, no panels)."""
 import math
 import pygame
-import settings as S
-from race import State
-from modes import GameMode
-from endless import fmt_time
-from assets import PixelFont, BLACK, WHITE, YELLOW, ORANGE, RED, CYAN, GREEN
-from menu_layout import (CARD_SIZE, CHECKER_Y, CONTENT, FOOTER, MARGIN, PANEL_HOT, SCREEN, TITLE_Y,
+from . import settings as S
+from .race import State
+from .modes import GameMode
+from .endless import fmt_time
+from .assets import PixelFont, BLACK, WHITE, YELLOW, ORANGE, RED, CYAN, GREEN
+from .menu_layout import (CARD_SIZE, CHECKER_Y, CONTENT, FOOTER, MARGIN, PANEL_HOT, SCREEN, TITLE_Y,
                          fit_font, mix, panel, pulse)
 
 DIM = (140, 140, 170)

@@ -1,11 +1,11 @@
 """Pseudo-3D road: segments, track layout, projection and rendering."""
 import random
 import pygame
-import settings as S
-import assets
-from tracks import TRACKS
-from track_scenery import CircuitLandmarks
-from street_details import StreetDistricts
+from . import settings as S
+from . import assets
+from .tracks import TRACKS
+from .track_scenery import CircuitLandmarks
+from .street_details import StreetDistricts
 
 
 class RoadSegment:

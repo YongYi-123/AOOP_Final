@@ -1,7 +1,7 @@
 """EndlessManager: drive until you crash too many times; traffic slowly gets busier."""
-import settings as S
-from modes import GameMode, BaseModeManager
-from race import State
+from . import settings as S
+from .modes import GameMode, BaseModeManager
+from .race import State
 
 
 def fmt_time(seconds):

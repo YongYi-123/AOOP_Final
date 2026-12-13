@@ -26,7 +26,7 @@ THE CHAPTERS. After the vending secret the story runs in three chapters, strictl
     CHAPTER 01  THE GOLDEN AGE        Secret Item "retro_racer_reverse_gear" (Retro Racer)  +  Secret Trial 01
     CHAPTER 02  THE FORGOTTEN GAMES   Secret Item "claw_secret_reward" (Claw Machine)      +  Secret Trial 02
     CHAPTER 03  THE FINAL CHALLENGE   Secret Item "dungeon_grey_pixel" (Dungeon Maze)      +  Secret Trial 03
-    FINAL CHAPTER  REOPEN THE ARCADE  needs all six
+    FINAL CHAPTER  THE LOST SIGNAL    needs all six (finale milestones: FINALE_STEPS, then the arcade_reopened event)
 Chapter 01 opens with the vending secret; each later chapter opens when the one before it has BOTH its item and its trial.
 Items are recorded by their stable key (never by slot number), and only while their chapter is open; what an older save
 already holds is kept and counted wherever it is. Nothing about a chapter is stored: it is worked out from what is
@@ -69,6 +69,15 @@ CH2_SYMBOLS_FOUND = "ch2_symbols"                       # stats: {numeral: {"sym
 CH2_TRIES_NEEDED = {"maze": 12, "galaxy": 12, "volley": 12}   # PERSISTENCE route: meaningful failed tries per game
 #   (cumulative over any number of sessions, never reset by a win; what counts as meaningful is each game's own rule:
 #    neon_cat_maze/corridor.TRY_MIN_SCORE, galaxy_defender/quiet_signal.TRY_MIN_SCORE, pixel_volleyball/old_ticket.py)
+CH2_MECHANIC_HINTS = {
+    "maze": ("Try clearing a whole maze. Watch the passages between runs.",
+             "A round can still help if you score well before losing every life."),
+    "galaxy": ("Clear a wave, then watch the quiet between waves.",
+               "Going down after a solid score can still tell us something."),
+    "volley": ("See a match through. Watch what happens around the court.",
+               "Even a loss can help if you score a point and finish the match."),
+}
+
 CH2_ROUTE_FLAGS = {"maze": "ch2_route_maze",            # flag: the ACE route was earned in that game (kept for good,
                    "galaxy": "ch2_route_galaxy",        #   so the encounter stays available after leaving or reloading)
                    "volley": "ch2_route_volley"}
@@ -131,8 +140,17 @@ CHAPTERS = (
     ChapterDef(2, "THE FORGOTTEN GAMES", SECRET_ITEM_CLAW, "trial_02"),
     ChapterDef(3, "THE FINAL CHALLENGE", SECRET_ITEM_DUNGEON, "trial_03"),
 )
-FINAL_CHAPTER_TITLE = "REOPEN THE ARCADE"
-FINALE_EVENT = "arcade_reopened"            # the (not yet built) finale fires this when the arcade reopens
+FINAL_CHAPTER_TITLE = "THE LOST SIGNAL"
+FINALE_EVENT = "arcade_reopened"            # the finale's last step: the player opened the doors (finale_flow.py fires it)
+# The finale's persistent milestones, in order. Each is a story flag; each can only be set once the one before it is
+# (and only while all three items and trials are done), so a quit at any point resumes at the first one missing.
+FINALE_CORE_RESTORED = "finale_core_restored"        # CORE listened, three Memory Fragments played, directive restored
+FINALE_RECORDING_SEEN = "finale_recording_seen"      # the archived recording was played (up to the farewell)
+FINALE_MIAO_REMEMBERS = "finale_miao_remembers"      # Miao Meow remembered (the end of the recording)
+FINALE_HOME_TALK = "finale_home_talk"                # Mochi and Miao spoke at the entrance: the doors can be opened
+FINALE_REOPENED = "finale_reopened"                  # the player opened the doors: the arcade is open for good
+FINALE_STEPS = (FINALE_CORE_RESTORED, FINALE_RECORDING_SEEN, FINALE_MIAO_REMEMBERS, FINALE_HOME_TALK)
+FINALE_CREDITS_SEEN = "finale_credits_seen"          # quiet note: the title card and credits were shown once
 SECRET_ITEMS_NEEDED = len(SECRET_ITEMS)
 SECRET_TRIALS_NEEDED = len(CHAPTERS)
 
@@ -216,9 +234,9 @@ QUESTS = (
               "Spend whatever you like. What you have earned stays earned."),
              chapter=3),
     # ---- FINAL CHAPTER: REOPEN THE ARCADE
-    QuestDef("reopen_the_arcade", "Final Chapter: Reopen the Arcade", "All three Secret Items and Secret Trials are done. Return to the Legacy Terminal.",
-             "REOPEN THE ARCADE", ("event", FINALE_EVENT),
-             ("We did it! Everything is ready. The Legacy Terminal is waiting for us.",),
+    QuestDef("reopen_the_arcade", "Final Chapter: The Lost Signal", "All three Secret Items, Secret Trials and Memory Fragments are ready. Restore CORE at the Legacy Terminal.",
+             "RESTORE CORE: LEGACY TERMINAL", ("event", FINALE_EVENT),
+             ("We did it! Everything is ready. The Legacy Terminal has a new option. THE LOST SIGNAL.",),
              chapter=4),
 )
 _ORDER = {q.id: i for i, q in enumerate(QUESTS)}
@@ -239,7 +257,7 @@ class TrialDef:
 TRIALS = (
     TrialDef("trial_01", 1, "THE GOLDEN AGE", 1, needs_items=((SECRET_ITEM_RETRO_RACER, "REVERSE GEAR (SECRET ITEM 01)"),)),
     TrialDef("trial_02", 2, "THE UNBEATEN RECORD", 2),
-    TrialDef("trial_03", 3, "THE FINAL CHALLENGE", 3,
+    TrialDef("trial_03", 3, "THE FINAL LOCK", 3,
              needs_items=((SECRET_ITEM_DUNGEON, "GREY PIXEL (SECRET ITEM 03)"),)),
 )
 TRIALS_BY_ID = {t.id: t for t in TRIALS}
@@ -323,12 +341,29 @@ def exit_status(manager):
     return not reasons, tuple(reasons)
 
 
-def objective_text(quest):
-    """The quest's full sentence, with the earnings a trial step asks for filled in from settings."""
+def objective_text(quest, stage=0):
+    """The quest's full sentence, with the earnings a trial step asks for filled in from settings. The final quest's
+    sentence follows the stage of the finale (1..4) when one is given."""
+    if quest.trigger == ("event", FINALE_EVENT) and stage in FINALE_STAGE_TEXT:
+        return FINALE_STAGE_TEXT[stage][0]
     if quest.trigger[0] == "trial":
         tokens, tickets = trial_earnings(quest.trigger[1])
         return quest.objective.format(tokens=tokens, tickets=tickets)
     return quest.objective
+
+
+# What the final quest says at each stage of the finale (QuestManager.finale_stage): (objective, corner line, Miao's hints)
+FINALE_STAGE_TEXT = {
+    1: ("Restore CORE at the Legacy Terminal. The Lost Signal is waiting there.", "RESTORE CORE: LEGACY TERMINAL",
+        ("We did it! Everything is ready. The Legacy Terminal has a new option. THE LOST SIGNAL.",
+         "CORE is still listening. Let's tell it what this place meant to us.")),
+    2: ("One archived message is waiting. Play it at the Legacy Terminal.", "PLAY THE ARCHIVED MESSAGE",
+        ("CORE found something. A message. Back at the Legacy Terminal!",)),
+    3: ("Go back to HOME. Mochi is waiting near the entrance.", "GO HOME: TALK TO MOCHI",
+        ("I need to see Mochi. Right now. Let's go home.",)),
+    4: ("Open the doors of the arcade. The entrance in HOME is waiting.", "OPEN THE DOORS",
+        ("The entrance in HOME. The message asked us to. Let's open it!",)),
+}
 
 
 # What the legacy-protocol screen says once the vending secret is found (shown by the quest UI)
@@ -408,6 +443,7 @@ class QuestManager:
         self.profiles = list(session.profiles)
         self.notifications = deque()
         self._lifetime = {}
+        self.last_clue_challenge = None
         self._change_hooks = []
         # The story is the playing profile's own: nothing is merged with any other profile's copy
         # (a two-player session used to write one shared story into both profiles; each keeps what it has).
@@ -493,6 +529,43 @@ class QuestManager:
         """The final chapter (and with it the last message) opens only with all three items AND all three trials."""
         return self.chapter_unlocked(len(CHAPTERS) + 1)
 
+    # ------------------------------------------------------------ the finale (THE LOST SIGNAL): milestones in the story flags
+    def finale_flag(self, name):
+        return bool(self.state.get("flags", {}).get(name))
+
+    @property
+    def finale_stage(self):
+        """0 closed (not all six done) / 1 CORE waits to be restored / 2 the archived message waits / 3 Mochi waits at
+        HOME / 4 the doors can be opened / 5 the arcade is open. Worked out from the saved milestones, never stored."""
+        if not self.finale_unlocked:
+            return 0
+        if self.finale_flag(FINALE_REOPENED):
+            return 5
+        if self.finale_flag(FINALE_HOME_TALK):
+            return 4
+        if self.finale_flag(FINALE_MIAO_REMEMBERS):
+            return 3
+        if self.finale_flag(FINALE_CORE_RESTORED):
+            return 2
+        return 1
+
+    @property
+    def arcade_reopened(self):
+        """Has the player opened the doors? Permanent: later trial replays never undo it."""
+        return self.finale_flag(FINALE_REOPENED)
+
+    def finale_progress(self, flag):
+        """Record the finale milestone `flag` (once, in order, only with everything unlocked). Returns True if it was set now."""
+        if flag not in FINALE_STEPS or not self.finale_unlocked or self.finale_flag(flag):
+            return False
+        index = FINALE_STEPS.index(flag)
+        if index and not self.finale_flag(FINALE_STEPS[index - 1]):
+            return False
+        self.state.setdefault("flags", {})[flag] = True
+        self.save()
+        self._fire("progress")
+        return True
+
     def can_collect(self, key):
         """May the Secret Item `key` be picked up now? Only while its chapter is open (or if it is already owned)."""
         key = canonical_item(key)
@@ -523,7 +596,7 @@ class QuestManager:
 
     def objective_text(self, quest=None):
         q = quest or self.active
-        return objective_text(q) if q is not None else ""
+        return objective_text(q, self.finale_stage) if q is not None else ""
 
     def earnings_check(self, quest=None):
         """For a trial step with an earnings milestone: (tokens_earned, tokens_need, tickets_earned, tickets_need), else None.
@@ -584,6 +657,22 @@ class QuestManager:
     def clue_due(self, clue):
         """Is `clue`'s encounter waiting in its game right now: a route is open and it has not been found yet?"""
         return self.clue_route_open(clue) and not self.clue_found(clue)
+
+    def clue_status(self, clue):
+        """Status for the Quest Log without revealing an undiscovered symbol."""
+        if self.clue_found(clue):
+            return "SYMBOL RECOVERED"
+        if self.clue_due(clue):
+            return "NEW CLUE TO EXPLORE"
+        return f"QUALIFYING ATTEMPTS {self.clue_tries(clue)}/{CH2_TRIES_NEEDED[clue]}"
+
+    def next_clue(self):
+        return next((clue for clue in CH2_CLUES if self.clue_due(clue)),
+                    next((clue for clue in CH2_CLUES if not self.clue_found(clue)), None))
+
+    def note_clue_challenge(self, clue, feedback):
+        if self.chapter_two_open and not self.has_secret_item(SECRET_ITEM_CLAW):
+            self.last_clue_challenge = clue, feedback
 
     def clue_route(self, clue):
         """How the route was opened, for tools and tests: "ace", "persistence", or None."""
@@ -728,6 +817,8 @@ class QuestManager:
         p = self.progress(q)
         if q.trigger[0] == "played" and p and p[1] > 1:
             return f"{q.hud} {p[0]}/{p[1]}"
+        if q.trigger == ("event", FINALE_EVENT) and self.finale_stage in FINALE_STAGE_TEXT:
+            return FINALE_STAGE_TEXT[self.finale_stage][1]
         return q.hud
 
     # ------------------------------------------------------------ hints (asked for, never pushed)
@@ -742,6 +833,21 @@ class QuestManager:
     def hints_for(self, quest):
         """A quest's hints, vaguest first. The vending quest ends on the magazine: where it is until it has been read,
         then which page mattered (still never the code itself)."""
+        if quest.trigger == ("event", FINALE_EVENT) and self.finale_stage in FINALE_STAGE_TEXT:
+            return FINALE_STAGE_TEXT[self.finale_stage][2]
+        if quest.id == "ch2_secret_item":
+            clue = self.next_clue()
+            if clue is None:
+                if self.riddle_solved:
+                    return ("The prize lock opened. Have another look at the claw machine.",)
+                return ("We found all three marks! Ask Mochi at the Prize Counter.",)
+            game = next(name for key, _, _, name in CH2_SYMBOLS if key == clue)
+            if self.clue_due(clue):
+                return (f"Something changed at {game}. Go back and look around!",)
+            mechanic, attempt = CH2_MECHANIC_HINTS[clue]
+            return ("Try looking around the Arcade Floor. The old games are whispering again.",
+                    f"I would start at {game}. Something there feels familiar.",
+                    mechanic, attempt)
         if quest.id != "check_the_vending_machine":
             return quest.hints
         return quest.hints + ((VENDING_PAGE_HINT,) if self.magazine_read else (VENDING_MAGAZINE_HINT,))
@@ -752,7 +858,19 @@ class QuestManager:
         hints = self.hints_for(q) if q is not None else ()
         if not hints:
             return None
-        return hints[min(self.hint_tier(q), len(hints) - 1)]
+        return hints[self._visible_hint_tier(q, hints)]
+
+    def _visible_hint_tier(self, quest, hints):
+        tier = min(self.hint_tier(quest), len(hints) - 1)
+        if quest.id == "ch2_secret_item" and len(hints) > 1:
+            clue = self.next_clue()
+            # The detailed fallback only becomes relevant after a real challenge.
+            tried = self.clue_tries(clue) or (
+                self.last_clue_challenge is not None and self.last_clue_challenge[0] == clue
+            )
+            if not tried:
+                tier = min(tier, 2)
+        return tier
 
     def take_hint(self):
         """Miao Meow gives a hint because the player asked: the vaguest first, a little more each time they ask again."""
@@ -761,7 +879,7 @@ class QuestManager:
         if not hints:
             return None
         tier = self.hint_tier(q)
-        text = hints[min(tier, len(hints) - 1)]
+        text = hints[self._visible_hint_tier(q, hints)]
         if tier < len(hints) - 1:
             self.state.setdefault("hints", {})[q.id] = tier + 1
             self.save()
@@ -783,6 +901,7 @@ class QuestManager:
 
     def _on_session_event(self, owner, event):
         if event.type in ("vending_secret", MAGAZINE_READ_EVENT, "secret_item_found", "secret_trial_done", "easter_egg_found", FINALE_EVENT,
+                          *FINALE_STEPS, FINALE_CREDITS_SEEN,
                           CLUE_FOUND_EVENT, CLUE_TRY_EVENT, CLUE_ROUTE_EVENT):
             self.handle(event.type, event.key)
 
@@ -836,7 +955,7 @@ class QuestManager:
                 self.save()
             return
         elif name in (CLUE_FOUND_EVENT, CLUE_TRY_EVENT):
-            # Quiet (no pop-up, no counter on screen) and only while Chapter 02 is open: a clue found earlier, or by
+            # No pop-up, and only while Chapter 02 is open: a clue found earlier, or by
             # an unknown game, is simply not recorded. A try only counts towards a clue that is not found yet.
             if key not in CH2_CLUE_FLAGS or not self.chapter_two_open or self.clue_found(key):
                 return
@@ -875,9 +994,19 @@ class QuestManager:
             if not state.setdefault("flags", {}).get(name):
                 state["flags"][name] = True
                 changed = True
-        elif name == FINALE_EVENT:                            # the reopening itself: only once all six are done
+        elif name in FINALE_STEPS:                            # a finale milestone (quiet: the scenes tell the story themselves)
+            self.finale_progress(name)
+            return
+        elif name == FINALE_CREDITS_SEEN:
+            if self.finale_flag(FINALE_REOPENED) and not self.finale_flag(name):
+                state.setdefault("flags", {})[name] = True
+                self.save()
+            return
+        elif name == FINALE_EVENT:                            # the reopening itself: only once everything before it is done
             q = self.active
-            if q is not None and q.trigger == ("event", FINALE_EVENT) and self.finale_unlocked:
+            if (q is not None and q.trigger == ("event", FINALE_EVENT) and self.finale_unlocked
+                    and self.finale_flag(FINALE_HOME_TALK)):
+                state.setdefault("flags", {})[FINALE_REOPENED] = True
                 state.setdefault("progress", {}).setdefault(q.id, {})["done"] = True
                 changed = True
         elif name == "tickets_earned":

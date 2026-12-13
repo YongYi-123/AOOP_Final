@@ -1,6 +1,6 @@
 """Game modes: the GameMode enum and the interface every mode manager (Race, Endless) implements."""
 from enum import Enum
-import settings as S
+from . import settings as S
 
 
 class GameMode(Enum):

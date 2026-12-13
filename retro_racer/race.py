@@ -1,9 +1,9 @@
 """Race rules: game states, countdown timer, checkpoints, laps and the finish condition."""
 from enum import Enum
-import settings as S
-from modes import GameMode, BaseModeManager
-from racer import RaceField
-from difficulty import DEFAULT_DIFFICULTY
+from . import settings as S
+from .modes import GameMode, BaseModeManager
+from .racer import RaceField
+from .difficulty import DEFAULT_DIFFICULTY
 
 
 class State(Enum):

@@ -33,6 +33,8 @@ TRAIL = 7
 class PinballScene(BaseScene):
     music_id = "lucky_corner"            # the Lucky Corner theme (no new music: the machine's own sounds carry it)
 
+    control_guide = "pinball"
+
     def __init__(self, game, player=None, table=None, rng=None):
         """player: the LocalPlayer at the cabinet - their profile pays and wins."""
         super().__init__(game)

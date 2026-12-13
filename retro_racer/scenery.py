@@ -2,10 +2,10 @@
 from dataclasses import replace
 
 import pygame
-import settings as S
-from assets import LayerSpec
-from road import Road
-from theme import BEACH, CITY, DESERT, SUBURBS, Placement, W
+from . import settings as S
+from .assets import LayerSpec
+from .road import Road
+from .theme import BEACH, CITY, DESERT, SUBURBS, Placement, W
 
 
 SUNSET_COAST = replace(

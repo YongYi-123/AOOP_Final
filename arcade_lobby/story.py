@@ -407,6 +407,8 @@ class StoryDirector:
         self.opening_enabled = False            # set by the startup flow: only a real game start plays the intro
         self._chats = 0
         self.guide = TourGuide(self)              # the one-time tour conversations (tour.py)
+        from finale_flow import FinaleDirector
+        self.finale = FinaleDirector(self)        # THE LOST SIGNAL: part C (Mochi and Miao at the entrance)
         self._ch2_wait = 0.0                      # seconds back in the hub with Miao Meow's Chapter 02 talk due
 
     def close(self):
@@ -475,7 +477,7 @@ class StoryDirector:
     def _sync_anchor(self):
         q = self.manager.active
         anchored = self.manager.opening_done and q is not None and q.miao_anchor
-        self.brain.anchor = tuple(q.miao_anchor) if anchored else None
+        self.brain.anchor = tuple(q.miao_anchor) if anchored else self.finale.anchor()
 
     def update(self, dt, room):
         m = self.manager
@@ -501,6 +503,7 @@ class StoryDirector:
                 self.log = None
         self.guide.update(dt, room)
         self._update_ch2_hint(dt, room)
+        self.finale.update(dt, room)
 
     def _update_ch2_hint(self, dt, room):
         """CHAPTER 02: once all three clues are found, Miao Meow comes to tell the player about Mochi, ONCE, the next
@@ -568,6 +571,12 @@ class StoryDirector:
             return
         n = self._chats
         self._chats += 1
+        if m.arcade_reopened:                                      # the arcade is open: she has things to say about that
+            from finale_script import MIAO_POSTGAME
+            (text, mood), = MIAO_POSTGAME[n % len(MIAO_POSTGAME)]
+            self.brain.notify("talk", player)
+            self.open_dialogue(room, player, [Line(MIAO, text, mood)], on_done=self.brain.end_talk)
+            return
         text, mood = GREETINGS[n % len(GREETINGS)]
         lines = [Line(MIAO, text, mood)]
         hint = m.take_hint() if m.opening_done else None

@@ -19,11 +19,14 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame  # noqa: E402
 
+from cabinet_controls import CabinetControlsScene, GUIDES  # noqa: E402
+from font import get_font  # noqa: E402
 import quests as Q  # noqa: E402
 from game import Game  # noqa: E402
 from local_session import LocalSession  # noqa: E402
 from player_profile import PlayerProfile, ProfileStore  # noqa: E402
 from room_testing import goto_room  # noqa: E402
+from ui import draw_text  # noqa: E402
 from scenes import MINIGAME_SCENES  # noqa: E402
 
 DT = 1 / 60
@@ -92,6 +95,14 @@ class MinigameTests(unittest.TestCase):
                 frames(self.game, 40)
                 self.assertIsInstance(self.game.scenes.current, MINIGAME_SCENES[machine.game_id])
                 self.assertEqual(profile.tokens, tokens - machine.play_cost)
+                cabinet = self.game.scenes.current
+                press(self.game, pygame.K_F2)
+                self.assertIsInstance(self.game.scenes.current, CabinetControlsScene)
+                self.assertEqual(self.game.scenes.current.guide, GUIDES[machine.id])
+                frames(self.game, events=[pygame.event.Event(pygame.KEYUP, key=pygame.K_F2)])
+                press(self.game, pygame.K_ESCAPE)
+                self.assertIs(self.game.scenes.current, cabinet)
+                self.assertEqual(profile.tokens, tokens - machine.play_cost)
                 self.game.scenes.pop()
                 frames(self.game, 40)
                 self.assertIs(self.game.scenes.current, room)
@@ -100,6 +111,39 @@ class MinigameTests(unittest.TestCase):
                 tickets = profile.tickets
                 room._end_play(ran=True)                                 # nothing left to settle: no second payout
                 self.assertEqual((profile.tickets, profile.total_games_played), (tickets, played + 1))
+
+    def test_cabinet_guide_toggles_once_per_physical_press(self):
+        game = self.game
+        room = goto_room(game, "arcade_floor")
+        machine = next(machine for machine in room.machines if machine.id == "pixel_volleyball")
+        room._start_game(machine)
+        frames(game, 40)
+        cabinet = game.scenes.current
+        wallet = game.profile.tokens, game.profile.tickets
+        down = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F2, mod=0)
+        repeat = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F2, mod=0, repeat=True)
+        up = pygame.event.Event(pygame.KEYUP, key=pygame.K_F2)
+
+        for _ in range(3):
+            frames(game, events=[down, down, repeat])
+            guide = game.scenes.current
+            self.assertIsInstance(guide, CabinetControlsScene)
+            self.assertEqual(game.scenes.stack[-2], cabinet)
+            frames(game, events=[up, down, down, repeat])
+            self.assertIs(game.scenes.current, cabinet)
+            frames(game, events=[up])
+        self.assertEqual((game.profile.tokens, game.profile.tickets), wallet)
+
+    def test_every_cabinet_guide_fits_its_pixel_panel(self):
+        font = get_font()
+        for name, guide in GUIDES.items():
+            with self.subTest(cabinet=name), patch("cabinet_controls.draw_text", wraps=draw_text) as draw:
+                CabinetControlsScene(self.game, None, guide).draw(self.game.canvas)
+                for call in draw.call_args_list[1:-1]:
+                    _, text, (x, y), _ = call.args
+                    width, height = font.size(text)
+                    self.assertLessEqual(x + width, 364)
+                    self.assertLessEqual(y + height, 250)
 
     def test_a_player_who_cannot_pay_is_not_charged_and_no_game_opens(self):
         self.game.profile.spend_tokens(self.game.profile.tokens)

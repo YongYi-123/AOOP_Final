@@ -17,6 +17,8 @@ class ChanceGameScene(BaseScene):
     music_id = "lucky_corner"           # the Lucky Corner theme, unless the game has a theme of its own (SPIN, HI-LO)
     AGAIN_DELAY = 0.7       # after a result, before E can deal the next (charged) round
 
+    control_guide = "chance"
+
     def __init__(self, game, game_cls, player=None):
         """player: the LocalPlayer who walked up to the machine. Their profile
         pays and wins."""

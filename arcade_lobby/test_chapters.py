@@ -8,6 +8,8 @@ import os
 import shutil
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -17,7 +19,9 @@ import pygame  # noqa: E402
 import legacy_terminal as LT  # noqa: E402
 import quests as Q  # noqa: E402
 import settings  # noqa: E402
+from forgotten_games import ClueLink  # noqa: E402
 from game import Game  # noqa: E402
+from font import get_font  # noqa: E402
 from local_session import GameEvent, LocalSession  # noqa: E402
 from player_profile import PlayerProfile, ProfileStore  # noqa: E402
 from quest_ui import ObjectiveTracker, QuestLogUI  # noqa: E402
@@ -224,6 +228,93 @@ class EarlyCollectionTests(Base):
 
 
 # ------------------------------------------------------------------ lifetime earnings milestones (not the wallet, not fees)
+class ChapterTwoGuidanceTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.m.handle("vending_secret")
+        finish(self.m, 1)
+        game = SimpleNamespace(session=self.m.session, hub=SimpleNamespace(story=SimpleNamespace(manager=self.m)))
+        self.link = ClueLink(SimpleNamespace(game=game), "maze")
+
+    def challenge(self, *events):
+        target = SimpleNamespace(pop_secret_events=lambda: events)
+        self.link.sync(target, object(), finished=True)
+
+    def test_challenge_feedback_and_the_unmodified_twelve_attempt_gate(self):
+        self.assertEqual(self.m.clue_status("maze"), "QUALIFYING ATTEMPTS 0/12")
+        self.challenge()
+        self.assertEqual(self.m.last_clue_challenge, ("maze", "NO NEW STORY PROGRESS"))
+        for _ in range(11):
+            self.challenge("try")
+        self.assertFalse(self.m.clue_due("maze"))
+        self.assertEqual(self.m.last_clue_challenge, ("maze", "QUALIFYING ATTEMPT COUNTED"))
+        self.challenge("try")
+        self.assertEqual(self.m.last_clue_challenge, ("maze", "NEW CLUE TO EXPLORE"))
+        self.assertIn("Go back", self.m.current_hint())
+        self.challenge("found")
+        self.assertEqual(self.m.clue_status("maze"), "SYMBOL RECOVERED")
+        self.assertEqual(self.m.next_clue(), "galaxy")
+        self.assertEqual(self.m.last_clue_challenge, ("maze", "SYMBOL RECOVERED"))
+
+    def test_every_cabinet_releases_its_clue_on_attempt_twelve(self):
+        for clue in Q.CH2_CLUES:
+            with self.subTest(clue=clue):
+                self.link = ClueLink(self.link.scene, clue)
+                for count in range(12):
+                    self.assertEqual(self.m.clue_tries(clue), count)
+                    self.assertFalse(self.m.clue_due(clue))
+                    self.challenge("try")
+                self.assertTrue(self.m.clue_due(clue))
+                self.assertEqual(self.m.last_clue_challenge, (clue, "NEW CLUE TO EXPLORE"))
+                self.challenge("found")
+                self.challenge("found")
+                self.assertTrue(self.m.clue_found(clue))
+        self.assertEqual(self.m.clues_found, 3)
+
+    def test_two_digit_clue_progress_stays_inside_each_quest_row(self):
+        for clue in Q.CH2_CLUES:
+            self.link = ClueLink(self.link.scene, clue)
+            for _ in range(11):
+                self.challenge("try")
+        quest_log = QuestLogUI(self.m, self.p)
+        quest_log.page = 1
+        with patch("quest_ui.draw_text") as draw:
+            quest_log.draw(pygame.Surface((400, 300)))
+        status_lines = [call.args for call in draw.call_args_list if call.args[1].startswith("QUALIFYING ATTEMPTS ")]
+        self.assertEqual(len(status_lines), 3)
+        for _, text, (x, _), _ in status_lines:
+            self.assertEqual(text, "QUALIFYING ATTEMPTS 11/12")
+            self.assertLessEqual(x + get_font().size(text)[0], 352)
+
+    def test_result_feedback_is_scoped_to_the_attempt_and_new_clue_changes(self):
+        self.challenge()
+        self.assertIsNone(self.link.result_feedback)
+        for count in range(1, 12):
+            self.challenge("try")
+            self.assertEqual(self.link.result_feedback, f"VALID ATTEMPT  {count}/12")
+        self.challenge("try")
+        self.assertEqual(self.link.result_feedback, "NEW CLUE WAITING IN THIS CABINET")
+        self.challenge("try")
+        self.assertIsNone(self.link.result_feedback)
+        self.challenge("found")
+        self.assertEqual(self.link.result_feedback, "QUEST LOG UPDATED")
+        self.challenge("found")
+        self.assertIsNone(self.link.result_feedback)
+
+    def test_miao_reveals_detailed_attempt_advice_after_a_challenge(self):
+        self.assertIn("Arcade Floor", self.m.take_hint())
+        self.assertIn("NEON CAT MAZE", self.m.take_hint())
+        self.assertIn("clearing", self.m.take_hint())
+        self.assertIn("clearing", self.m.current_hint())
+        self.challenge()
+        self.assertIn("losing every life", self.m.take_hint())
+
+    def test_skill_route_still_unlocks_without_any_failed_attempts(self):
+        self.challenge("unlocked")
+        self.assertEqual(self.m.clue_tries("maze"), 0)
+        self.assertEqual(self.m.clue_status("maze"), "NEW CLUE TO EXPLORE")
+
+
 class EarningsTests(Base):
     def setUp(self):
         super().setUp()
@@ -445,7 +536,7 @@ class DisplayTests(unittest.TestCase):
         self.assertIn("Chapter 02: The Forgotten Games", texts)
         self.assertIn("CHAPTERS", texts)
         self.assertEqual(log.chapter_rows(), [("01", "THE GOLDEN AGE", "DONE"), ("02", "THE FORGOTTEN GAMES", "NOW"),
-                                              ("03", "THE FINAL CHALLENGE", "LOCKED"), ("FIN", "REOPEN THE ARCADE", "LOCKED")])
+                                              ("03", "THE FINAL CHALLENGE", "LOCKED"), ("FIN", "THE LOST SIGNAL", "LOCKED")])
 
     def test_the_quest_log_shows_the_earnings_a_trial_step_asks_for(self):
         self.m.handle("vending_secret")

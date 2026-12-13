@@ -5,7 +5,7 @@ so a change takes effect immediately.
 """
 from dataclasses import dataclass
 import pygame
-import settings as S
+from . import settings as S
 
 
 @dataclass

@@ -67,12 +67,15 @@ class PixelVolleyballScene(MinigameScene):
         controls = [VolleyInput(held.axis("left", "right"), held.held("up"),
                                 held.held("item") or "item" in self._tapped)]
         self._tapped.clear()
-        self.clue.sync(self.volley)
+        self.clue.sync(self.volley, self.volley.match)
         self.volley.update(dt, controls)
-        self.clue.sync(self.volley)
+        self.clue.sync(self.volley, self.volley.match,
+                       finished=self.volley.match.outcome is not None)
 
     def draw(self, surface):
         self.volley.draw(surface)
+        if self.volley.match.state is MatchState.FINISHED and not self.volley.ticket_playing:
+            self.clue.draw_result_feedback(surface, 224)
 
     def get_result(self):
         self.volley.observe_result()

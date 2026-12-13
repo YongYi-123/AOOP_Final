@@ -61,7 +61,7 @@ class FloorTests(unittest.TestCase):
 
 class GreyPixelTests(unittest.TestCase):
     def discover(self,with_map=True):
-        import test_v3_campaign as witness
+        from puzzle_maze.tests import test_v3_campaign as witness
         s=RemasteredSession();s.inventory.bombs=4
         if with_map:s.inventory.abilities.add('map')
         s.enter('r24');d=witness.DungeonCampaignTests();d.s=s

@@ -6,9 +6,6 @@ loop), so this scene drives it frame by frame instead: it forwards events to
 full 800x600 resolution. When the racer quits (ESC on its title screen, or Q
 in its pause menu) the player is returned to the arcade.
 """
-import importlib
-import os
-import sys
 import traceback
 
 import pygame
@@ -22,33 +19,11 @@ from local_session import GameEvent
 from quests import SECRET_ITEM_RETRO_RACER
 from settings import BACK_KEYS, Col
 
-RETRO_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                          "..", "retro_racer"))
-
-
 def load_retro_racer():
-    """Import retro_racer's `game` and `race` modules in isolation.
+    """Load the racer lazily, under its own package namespace."""
+    from retro_racer import game, race
 
-    Both projects have top-level modules called `game`, `settings` and `main`,
-    so retro_racer is imported with its folder first on sys.path and its
-    modules are then moved out of sys.modules (kept under a "retro_racer."
-    prefix), restoring the arcade's own modules. retro_racer's modules keep
-    references to each other, so it keeps working afterwards.
-    """
-    names = {f[:-3] for f in os.listdir(RETRO_DIR) if f.endswith(".py")}
-    saved = {n: sys.modules.pop(n) for n in names if n in sys.modules}
-    sys.path.insert(0, RETRO_DIR)
-    try:
-        game_mod = importlib.import_module("game")
-        race_mod = importlib.import_module("race")
-    finally:
-        sys.path.remove(RETRO_DIR)
-        for n in names:
-            mod = sys.modules.pop(n, None)
-            if mod is not None:
-                sys.modules[f"retro_racer.{n}"] = mod
-        sys.modules.update(saved)
-    return game_mod, race_mod
+    return game, race
 
 
 # The embedded racer only knows its own keys. This adapter turns the playing

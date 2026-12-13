@@ -105,6 +105,7 @@ class ArcadeFloorScene(BaseRoomScene):
         [("MOVE: WASD", Col.TEXT)],
         [("E/ENTER :", Col.TEXT), ("PLAY", Col.YELLOW)],
         [("I :", Col.TEXT), ("BAG", Col.YELLOW), ("  T :", Col.TEXT), ("WAVE", Col.YELLOW)],
+        [("F2 :", Col.YELLOW), ("CABINET HELP", Col.TEXT)],
     )
 
     def __init__(self, game, hub):

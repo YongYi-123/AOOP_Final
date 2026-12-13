@@ -178,3 +178,9 @@ Neon Cat Maze、Starfall Assault、Cat Volleyball 的三個符號和 Retro Racer
 在空地放開方向鍵，連續站著超過 30 秒：目前區域的貓咪會陸續走到腳邊，躺下睡覺並飄出 Z 字。
 走動會解除聚集，貓咪會讓出通路；摸貓、選單、劇情、跳舞或切換房間後，等待時間重新計算。
 不用修改存檔，也不會獲得道具或改變主線進度。
+
+## 終章 THE LOST SIGNAL
+
+- `python3 -m unittest test_finale`：解鎖條件、劇本順序、跳過、里程碑、HOME 對話、開門、片尾、訪客、離開到標題、存檔重載。
+- `python3 verify_finale.py [輸出資料夾]`：在臨時資料夾的獨立存檔上，用真實按鍵從 Legacy Terminal 一路走到開門、片尾、存檔、重新載入，並把 23 張截圖存到 `../review_screenshots/finale/`（已被 git 忽略）。前置的六個目標是「狀態設定」（不是真的打完三個試煉）。這不是人工試玩，沒有用 F5。
+- 手動測試終章：把六個目標做完（`play_story.py` 沒有終章階段）後，在 Legacy Terminal 選第四列。

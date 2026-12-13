@@ -31,7 +31,12 @@ Nothing here runs before Chapter 02 opens, and the ordinary capsule and claw mac
 from capsule import CapsulePrize
 from claw_machine import PlushSpec
 from local_session import GameEvent
-from quests import CH2_CLUES, CH2_SYMBOLS, CLUE_FOUND_EVENT, CLUE_ROUTE_EVENT, CLUE_TRY_EVENT, SECRET_ITEM_CLAW
+import pygame
+
+from font import get_font
+from settings import Col
+from ui import draw_text
+from quests import CH2_TRIES_NEEDED, CH2_CLUES, CH2_SYMBOLS, CLUE_FOUND_EVENT, CLUE_ROUTE_EVENT, CLUE_TRY_EVENT, SECRET_ITEM_CLAW
 from story_dialogue import Line
 
 # ------------------------------------------------------------------ 1. the hint cards (item ids: item_registry)
@@ -81,12 +86,31 @@ class ClueLink:
     def __init__(self, scene, clue):
         assert clue in CH2_CLUES
         self.scene, self.clue = scene, clue
+        self._challenge = None
+        self._reported = False
+        self._advanced = False
+
+        self.result_feedback = None
+
+    def draw_result_feedback(self, surface, y):
+        if self.result_feedback is None:
+            return
+        text = self.result_feedback
+        width = get_font().size(text)[0] + 20
+        box = pygame.Rect((surface.get_width() - width) // 2, y, width, 15)
+        surface.fill(Col.PANEL, box)
+        pygame.draw.rect(surface, Col.CYAN, box, 1)
+        draw_text(surface, text, (box.centerx, y + 4), Col.YELLOW, anchor="midtop")
 
     def manager(self):
         return story_manager(self.scene.game)
 
-    def sync(self, target):
+    def sync(self, target, challenge=None, finished=False):
         m = self.manager()
+        if challenge is not None and challenge is not self._challenge:
+            self._challenge = challenge
+            self._reported = self._advanced = False
+            self.result_feedback = None
         target.secret_enabled = bool(m is not None and m.chapter_two_open)
         target.secret_ready = bool(m is not None and m.clue_due(self.clue))
         if hasattr(target, "secret_found"):
@@ -98,7 +122,26 @@ class ClueLink:
                 continue
             players = getattr(self.scene, "players", None)
             owner = players[0] if players else self.scene.game.session.primary
+            before = m.clue_found(self.clue), m.clue_due(self.clue), m.clue_tries(self.clue)
             self.scene.game.session.dispatch(GameEvent(event, owner.player_id, key=self.clue))
+            found, due, count = m.clue_found(self.clue), m.clue_due(self.clue), m.clue_tries(self.clue)
+            if found and not before[0]:
+                feedback = "SYMBOL RECOVERED"
+                self.result_feedback = "QUEST LOG UPDATED"
+            elif due and not before[1]:
+                feedback = "NEW CLUE TO EXPLORE"
+                self.result_feedback = "NEW CLUE WAITING IN THIS CABINET"
+            elif count > before[2] and not due:
+                feedback = "QUALIFYING ATTEMPT COUNTED"
+                self.result_feedback = f"VALID ATTEMPT  {count}/{CH2_TRIES_NEEDED[self.clue]}"
+            else:
+                continue
+            self._advanced = True
+            m.note_clue_challenge(self.clue, feedback)
+        if m is not None and finished and not self._reported:
+            self._reported = True
+            if not self._advanced:
+                m.note_clue_challenge(self.clue, "NO NEW STORY PROGRESS")
 
 
 # ------------------------------------------------------------------ 3. Miao Meow (told once, in the hub)

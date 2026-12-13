@@ -5,8 +5,8 @@ into PlayerCar / RacerCar. Effects also draw their own decoration (shield bubble
 """
 import math
 import pygame
-import settings as S
-from assets import CYAN, ORANGE, YELLOW, WHITE
+from . import settings as S
+from .assets import CYAN, ORANGE, YELLOW, WHITE
 
 
 class ActiveEffect:

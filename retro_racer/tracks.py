@@ -10,8 +10,8 @@ from bisect import bisect_right
 from dataclasses import dataclass
 from functools import lru_cache
 import math
-from terrain import ELEVATION_PROFILES
-from route_designs import NEW_ROUTE_DESIGNS
+from .terrain import ELEVATION_PROFILES
+from .route_designs import NEW_ROUTE_DESIGNS
 
 CURVE_GAIN = 40.0
 

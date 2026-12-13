@@ -7,7 +7,7 @@ import array
 import math
 import random
 import pygame
-import settings as S
+from . import settings as S
 
 RATE = 22050
 ENGINE_LOOP = 4410            # 0.2 s; every engine pitch has a whole number of cycles in it -> seamless loop

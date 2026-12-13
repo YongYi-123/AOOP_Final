@@ -73,6 +73,21 @@ class SceneManager:
         self._request(lambda: self._replace(scene), fade)
         return True
 
+    def reset(self, scene, fade=True, after=None):
+        """Close EVERY scene on the stack (bottom last) and start over with `scene` (for example the title screen). `after`
+        runs once the swap is done, behind the wipe."""
+        def swap():
+            while self.stack:
+                self.stack.pop().on_exit()
+            self.stack.append(scene)
+            scene.on_enter()
+            if after is not None:
+                after()
+        if self.transitioning and self._pending is not None:
+            return False
+        self._request(swap, fade)
+        return True
+
     def _request(self, action, fade):
         if not fade:
             action()

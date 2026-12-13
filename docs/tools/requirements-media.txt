@@ -1,0 +1,2 @@
+# Only needed to rebuild the README media (docs/tools/make_readme_media.py). The game itself does not use it.
+Pillow>=10

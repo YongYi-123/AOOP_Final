@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from player_profile import PlayerProfile, ProfileStore
-from save_io import write_json_atomic
+from save_io import archive_corrupt_save, write_json_atomic
 from settings import PROFILE_NAME_MAX, RECENT_PROFILES
 
 INDEX_VERSION = 2               # 2: single-player (1 had a "last_player_count" for the old 1-2 player menu)
@@ -238,7 +238,7 @@ class ProfileManager:
         except (OSError, ValueError) as e:
             print(f"[save] could not read {self.index_path} ({e}); rebuilding it from the profile files")
             try:
-                os.replace(self.index_path, self.index_path + ".corrupt")
+                archive_corrupt_save(self.index_path)
             except OSError:
                 pass
             self._rebuild_index()

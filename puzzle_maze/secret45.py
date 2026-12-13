@@ -4,7 +4,7 @@ DISCOVERY='DEBUG LAYER DISCOVERED. ORIGINAL MAP RESTORED.'
 LORE={
  'kevin_photo':('OLD PHOTOGRAPH', ('I asked Miao to pose.', 'She inspected my soldering.', 'I kept the blurry photo.', 'Best review I got all week.')),
  'kevin_note':('KEVIN / HANDWRITTEN NOTE', ('I missed dinner again.', 'Prototype 07 still fails.', 'Miao stayed until sunrise.', 'I should build her a bed.')),
- 'miao_memory':('MIAO MEOW',('I know that blanket.','He always folded it twice.','I never asked him to.','He just noticed.')),
+ 'miao_memory':('MIAO MEOW',('This blanket feels familiar.','Someone folded it with care.','Why does that feel so warm?','...Hehe. Never mind.')),
  'lab_gpu':('VINTAGE GRAPHICS CARD', ('I replaced both tiny fans.', 'The card survived the night.', 'My patience did not.', 'I saved the card anyway.')),
  'lab_keyboard':('CLICK. CLACK.', ('I wrote: NO CATS ON KEYS.', 'Miao added paw prints.', 'I revised the house rules:', 'ASK THE CAT FOR ACCESS.')),
  'lab_terminal':('BUILD FAILED', ('I fixed a missing bracket.', 'My agent added twelve more.', 'Now the build has eyebrows.', 'I have asked it to stop.')),

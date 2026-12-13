@@ -76,6 +76,8 @@ class CardView:
 class Neon21Scene(BaseScene):
     music_id = "neon21"
 
+    control_guide = "neon21"
+
     def __init__(self, game, player=None, rng=None, table=None):
         """player: the LocalPlayer at the cabinet - their profile pays and wins."""
         super().__init__(game)

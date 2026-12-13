@@ -9,10 +9,10 @@ Every item implements the same interface, so nothing in Game / RaceField switche
 """
 import math
 import pygame
-import settings as S
-from oil_spin import OilSpinEffect
-from effects import SpeedBoostEffect, SlowEffect, ShieldEffect, SpinEffect
-from assets import WHITE, YELLOW, ORANGE, RED, CYAN, GREEN
+from . import settings as S
+from .oil_spin import OilSpinEffect
+from .effects import SpeedBoostEffect, SlowEffect, ShieldEffect, SpinEffect
+from .assets import WHITE, YELLOW, ORANGE, RED, CYAN, GREEN
 
 
 def wrap(d, length):
