@@ -24,6 +24,7 @@ A single-player pixel-art arcade adventure built with Python and pygame-ce for t
 ## Contents
 
 - [About the Game](#about-the-game)
+- [Main Story](#main-story)
 - [Explore the Arcade](#explore-the-arcade)
 - [Minigames](#minigames)
 - [Gameplay Videos](#gameplay-videos)
@@ -46,6 +47,10 @@ Neon Corner Arcade is a top-down adventure about exploring a lively arcade. Move
 | Collect | Earn Tickets, trade for prizes, pull capsules, or try the Lucky Corner and Neon Claw. |
 | Customize | Change outfits, decorate HOME, and complete daily challenges. |
 | Discover | Follow a spoiler-free story with environmental clues and secrets across the arcade. |
+
+## Main Story
+
+The main quest follows the player, Miao Meow, and the arcade's forgotten history across three secret trials and a finale. Read the [Traditional Chinese story script](docs/THE_LOST_SIGNAL_SCRIPT.md) for a spoiler-filled, code-checked narrative adaptation of the current game—not a translation of the reference screenplay.
 
 ## Explore the Arcade
 
