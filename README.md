@@ -30,7 +30,7 @@ A single-player pixel-art arcade adventure built with Python and pygame-ce for t
 - [Gameplay Videos](#gameplay-videos)
 - [Quick Start](#quick-start)
 - [How to Play](#how-to-play)
-- [Architecture](#architecture)
+- [Code Architecture](#code-architecture)
 - [Testing](#testing)
 - [Team and Documentation](#team-and-documentation)
 
@@ -175,24 +175,140 @@ The title screen lets you create a profile or continue an existing one. Each pro
 | `F11` or `Alt+Enter` | Toggle fullscreen |
 | `F12` | Retry a failed save |
 
-## Architecture
+## Code Architecture
 
-The arcade hub in `arcade_lobby/` owns rooms, profiles, story progress, and the scene stack. Each full minigame is a separate package connected to the hub through a scene adapter. This keeps the hub's cabinet flow consistent while each game owns its own rules.
+The arcade hub in `arcade_lobby/` owns rooms, profiles, story progress, and the scene stack. Each full minigame is a separate package connected to the hub through a scene adapter. This keeps the hub's cabinet flow consistent while each game owns its own rules. The two diagrams below show major systems and core classes only.
+
+### System flowchart
 
 ```mermaid
 flowchart TB
-    Main["main.py"] --> Game["Game loop"]
-    Game --> SceneManager["SceneManager"]
-    Game --> ProfileManager["ProfileManager"]
-    ProfileManager --> Profiles["Player profiles and saves"]
-    Game --> Hub["RoomHub"]
-    Hub --> Rooms["HOME / ARCADE FLOOR / PRIZE PLAZA"]
-    Hub --> Story["Story and quests"]
-    SceneManager --> Adapters["Minigame scene adapters"]
-    Adapters --> Games["Minigame packages"]
-    Adapters --> Rewards["PlaySession and RewardService"]
-    Rewards --> Profiles
+    Main(["main.py<br/>entry point"])
+
+    subgraph Core["Core framework"]
+        Game["Game<br/>window · main loop"]
+        Scenes["SceneManager<br/>scene stack · wipes"]
+        Shared["Shared services<br/>AudioManager · DisplayManager<br/>font · gfx · ui · assets"]
+    end
+
+    subgraph Hub["Arcade hub"]
+        RoomHub["RoomHub"]
+        Rooms["Room scenes<br/>HOME · ARCADE FLOOR · PRIZE PLAZA"]
+    end
+
+    subgraph Games["Minigames and economy"]
+        Adapters["MinigameScene adapters<br/>looked up in MINIGAME_SCENES"]
+        Packages["Minigame packages<br/>retro_racer · neon_brawl · ..."]
+        Pay["PlaySession<br/>charge · settle or refund once"]
+        Cabinets["Built-in cabinets<br/>claw · Neon 21 · pinball · ..."]
+    end
+
+    subgraph Story["Quests and story"]
+        Director["StoryDirector<br/>Miao Meow · dialogue"]
+        Quests["QuestManager<br/>chapters · secret items"]
+        Trials["Trial and finale scenes"]
+    end
+
+    Profile[("PlayerProfile<br/>wallet · inventory · records · story<br/>saved per profile by ProfileManager")]
+
+    Main --> Game
+    Game --> Scenes
+    Game --> Shared
+    Game --> RoomHub
+    Scenes -.->|runs the top scene| Rooms
+    RoomHub --> Rooms
+    RoomHub --> Director
+    Director --> Quests
+    Rooms --> Adapters
+    Adapters --> Packages
+    Rooms --> Pay
+    Rooms --> Cabinets
+    Rooms -->|hidden terminals| Trials
+    Adapters -.->|GameEvent via LocalSession| Quests
+    Trials -.->|GameEvent| Quests
+    Pay --> Profile
+    Cabinets --> Profile
+    Quests --> Profile
 ```
+
+**What it shows.** `main.py` builds one `Game`, which owns the scene stack and the shared services. Once a profile is chosen from the saves that `ProfileManager` keeps, `Game` starts a `RoomHub`. The rooms open everything else: a paid machine goes through a `PlaySession` and an adapter scene, the Prize Plaza cabinets run inside the hub, and the trials sit behind hidden terminals. Solid arrows mean "creates, owns or writes to". Dotted arrows are runtime messages.
+
+**Why it stays maintainable.** Systems change `PlayerProfile` only through its methods, so nothing edits the wallet or the story state directly. Minigames never call `QuestManager`. They post a `GameEvent` on the `LocalSession`, and the quest system decides what it means. Most game packages borrow nothing from the hub except small helpers such as `font` and `cat_voice`. Their adapter in `arcade_lobby/` handles input, audio and payment. `puzzle_maze` is the exception: it keeps its adapter inside the package and reuses the hub's dialogue and Miao Meow code for its story rooms.
+
+### Core classes
+
+```mermaid
+classDiagram
+    direction TB
+
+    class Game {
+        +scenes
+        +hub
+        +start_session(session)
+        +run()
+    }
+    class SceneManager {
+        +stack
+        +push(scene)
+        +pop()
+        +replace(scene)
+    }
+    class BaseScene {
+        +handle_event(event)
+        +update(dt)
+        +draw(surf)
+    }
+    class MinigameScene {
+        <<contract>>
+        +machine
+        +get_reward()
+        +get_result()
+    }
+    class PlaySession {
+        +settle_result(result)
+        +refund()
+    }
+    class PlayerProfile {
+        +spend_tokens(amount)
+        +add_tickets(amount)
+        +subscribe_events(callback)
+    }
+
+    Game *-- SceneManager
+    Game *-- RoomHub
+    Game o-- LocalSession
+    SceneManager o-- BaseScene : stack
+
+    BaseScene <|-- BaseRoomScene
+    BaseScene <|-- MinigameScene
+    BaseRoomScene <|-- HomeRoomScene
+    BaseRoomScene <|-- ArcadeFloorScene
+    BaseRoomScene <|-- PrizePlazaScene
+    MinigameScene <|-- NeonBrawlScene
+    MinigameScene <|-- CatMazeScene
+    NeonBrawlScene *-- BrawlGame : neon_brawl
+    CatMazeScene *-- CatMazeGame : neon_cat_maze
+
+    RoomHub o-- BaseRoomScene : builds and keeps
+    RoomHub *-- StoryDirector
+    StoryDirector *-- QuestManager
+    StoryDirector *-- MiaoBrain
+    StoryDirector ..> StoryDialogue : opens
+
+    BaseRoomScene o-- ArcadeMachine : interactables
+    BaseRoomScene ..> MinigameScene : launches
+    MinigameScene --> ArcadeMachine
+    ArcadeMachine ..> PlaySession : start_play
+    PlaySession --> PlayerProfile : pays or refunds
+
+    LocalSession o-- PlayerProfile
+    QuestManager ..> LocalSession : listens for GameEvent
+    PlayerProfile *-- Inventory
+```
+
+**What it shows.** Inheritance runs down from `BaseScene`. `SceneManager` only ever calls `handle_event`, `update` and `draw`, so a room, a minigame adapter or a cutscene all run through the same three calls. Composition runs across: `Game` owns the `SceneManager` and the `RoomHub`, `RoomHub` owns the `StoryDirector`, and `StoryDirector` owns the `QuestManager` and Miao Meow's `MiaoBrain`. `NeonBrawlScene` and `CatMazeScene` stand in for all seven adapters. Each one wraps the game object from its own package.
+
+**How a minigame plugs in.** A new game needs three things: a `MinigameScene` subclass, an entry in `scenes.MINIGAME_SCENES`, and a `get_reward()` or `get_result()` method. The room charges through `ArcadeMachine.start_play()`. When the scene closes, the room asks it for its result and settles the `PlaySession` exactly once, or refunds it if the game failed to run. No change to the hub, the economy or the story is needed.
 
 The project applies core object-oriented design through encapsulated player profiles, shared scene interfaces, room-scene inheritance, polymorphic scene updates, and composition of the game managers. See the [Developer Guide](docs/DEVELOPER_GUIDE.md) for the detailed architecture and extension guide.
 
