@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/readme/miao_meow.gif" alt="Miao Meow, the arcade's little black cat with a golden crown, breathing and blinking" width="130">
+<img src="docs/assets/readme/miao_meow.gif" alt="Miao Meow, the arcade's little black cat with a golden crown" width="120">
 
 # NEON CORNER ARCADE
 ### The Lost Signal
@@ -11,41 +11,41 @@
 ![Pygame CE](https://img.shields.io/badge/Pygame--CE-2.5%2B-2EA44F)
 ![Pixel Art](https://img.shields.io/badge/Art-Pixel%20Art-ff4fa3)
 ![Single Player](https://img.shields.io/badge/Mode-Single%20Player-8a5cf6)
-![AOOP Project](https://img.shields.io/badge/NYCU-AOOP%20Project-0a7ea4)
+![NYCU AOOP Project](https://img.shields.io/badge/NYCU-AOOP%20Project-0a7ea4)
 
-A pixel-art arcade adventure built with Python and Pygame, combining classic minigames, exploration,
-environmental puzzles, collectibles, and an interconnected story.
+A single-player pixel-art arcade adventure built with Python and pygame-ce for the Advanced Object-Oriented Programming course at National Yang Ming Chiao Tung University (NYCU).
 
-<img src="docs/assets/readme/arcade_showcase.gif" alt="Walking through HOME, the Arcade Floor and the Prize Plaza, then playing Cat Maze and the Neon Claw machine" width="640">
+<img src="docs/assets/readme/arcade_showcase.gif" alt="Gameplay from HOME, the Arcade Floor, a minigame, the Prize Plaza and the Neon Claw" width="640">
 
-<sub>Real gameplay, recorded from the game itself: HOME, the Arcade Floor, a minigame, the Prize Plaza and the Neon Claw.</sub>
+*Real gameplay from the arcade and its minigames.*
 
 </div>
 
----
+## Contents
+
+- [About the Game](#about-the-game)
+- [Explore the Arcade](#explore-the-arcade)
+- [Minigames](#minigames)
+- [Gameplay Videos](#gameplay-videos)
+- [Quick Start](#quick-start)
+- [How to Play](#how-to-play)
+- [Architecture](#architecture)
+- [Testing](#testing)
+- [Team and Documentation](#team-and-documentation)
 
 ## About the Game
 
-> *You wake up inside a mysterious arcade with no obvious way out. With the help of an energetic little cat named
-> Miao Meow, explore its rooms, play games, collect prizes, and uncover the secrets hidden behind its glowing machines.*
+> You wake up inside a mysterious arcade with no obvious way out. With Miao Meow as your guide, explore its rooms, play its cabinets, collect prizes, and uncover the secrets behind its glowing machines.
 
-Neon Corner Arcade is a complete, single-player, top-down arcade adventure. You walk between three connected rooms,
-chat with the locals, feed Tokens into cabinets, win Tickets, spend them on prizes, and slowly notice that the
-arcade is hiding more than its menus show. There are seven full minigames, a handful of luck-based bonus machines,
-a wardrobe and a decorating system, a daily board, and a story that rewards the players who look closely.
+Neon Corner Arcade is a top-down adventure about exploring a lively arcade. Move between **HOME**, the **ARCADE FLOOR**, and the **PRIZE PLAZA**; spend Tokens to play games, earn Tickets, and trade them for prizes. Build your collection, customize your room, and follow the story at your own pace.
 
-This is a course project for **Advanced Object-Oriented Programming** at National Yang Ming Chiao Tung University (NYCU).
-
-## Features
-
-| | |
+| What you can do | What to expect |
 | --- | --- |
-| **Explore a living arcade** | Three pixel-art rooms with animated neon, interactive furniture and cabinets, wandering cats, and NPCs who talk back. |
-| **Play classic arcade games** | Seven minigames across racing, maze chase, sports, logic, shoot 'em up, dungeon adventure and beat 'em up. |
-| **Earn, collect and customize** | Tokens in, Tickets out. A prize counter, a capsule corner, a claw machine, a Lucky Corner with bonus games, a collection book, a wardrobe and room decorations. |
-| **Discover hidden secrets** | Environmental clues, secrets that span several games, hidden challenges and Easter eggs. Nothing is explained up front. |
-| **Follow a connected adventure** | A main quest with its own chapters, characters who grow over time, and progress that is saved with your profile. |
-| **Keep a persistent profile** | Independent profiles with their own wallet, records, inventory and story progress, saved automatically. |
+| Explore | Visit three connected rooms filled with interactive furniture, cabinets, cats, and characters. |
+| Play | Take on seven arcade minigames, each with its own rules and records. |
+| Collect | Earn Tickets, trade for prizes, pull capsules, or try the Lucky Corner and Neon Claw. |
+| Customize | Change outfits, decorate HOME, and complete daily challenges. |
+| Discover | Follow a spoiler-free story with environmental clues and secrets across the arcade. |
 
 ## Explore the Arcade
 
@@ -56,235 +56,192 @@ This is a course project for **Advanced Object-Oriented Programming** at Nationa
     <td width="33%" valign="top"><img src="docs/assets/readme/room_prize_plaza.png" alt="PRIZE PLAZA" width="280"></td>
   </tr>
   <tr>
-    <td align="center" valign="top"><b>HOME</b><br>Your cozy lounge: wardrobe, decorations, your collection, the daily board, and a few sleepy cats.</td>
-    <td align="center" valign="top"><b>ARCADE FLOOR</b><br>Where the cabinets glow. Pay a Token, play a game, win Tickets.</td>
-    <td align="center" valign="top"><b>PRIZE PLAZA</b><br>Prizes, capsules, the Lucky Corner's bonus games and the Neon Claw.</td>
+    <td align="center" valign="top"><b>HOME</b><br>Your lounge, wardrobe, decorations, collection, and daily board.</td>
+    <td align="center" valign="top"><b>ARCADE FLOOR</b><br>Spend Tokens at the cabinets and earn Tickets by playing.</td>
+    <td align="center" valign="top"><b>PRIZE PLAZA</b><br>Trade Tickets, open capsules, and visit the Lucky Corner and Neon Claw.</td>
   </tr>
 </table>
 
-## Meet the Characters
+### Meet the locals
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/readme/miao_meow.gif" alt="Miao Meow" width="120"><br>
+      <img src="docs/assets/readme/miao_meow.gif" alt="Miao Meow" width="110"><br>
       <b>Miao Meow</b><br>
-      An energetic, curious, affectionate little cat with a tiny golden crown and a coin-shaped bell. She greets you,
-      shows you around, and is always happy to have company.
+      Your energetic guide to the arcade and its mysteries.
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/readme/mochi.gif" alt="Mochi" width="120"><br>
+      <img src="docs/assets/readme/mochi.gif" alt="Mochi" width="110"><br>
       <b>Mochi</b><br>
-      The arcade's practical shopkeeper, known for her dry humor and excellent business sense. She runs the Prize
-      Plaza, and she is not as unimpressed as she looks.
+      The practical shopkeeper of the Prize Plaza.
     </td>
   </tr>
 </table>
 
-## Minigame Gallery
+## Minigames
 
-Every cabinet is a real game with its own rules, menus and records. A play costs Tokens and pays out Tickets.
+Each cabinet has its own rules and records. Press `F2` inside a cabinet to see its on-screen control guide.
 
 <table>
   <tr>
-    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_racer.gif" alt="Retro Racer" width="280"><br><b>Retro Racer</b><br><sub>Racing. Behind-the-car highway racing with tracks, scenery, cars and an endless mode.</sub></td>
-    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_maze.gif" alt="Neon Cat Maze" width="280"><br><b>Neon Cat Maze</b><br><sub>Maze chase. Eat every fish, dodge the security robots, and let catnip turn the tables.</sub></td>
-    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_volleyball.gif" alt="Cat Volleyball" width="280"><br><b>Cat Volleyball</b><br><sub>Sports. Jump, receive and spike a yarn ball against the CPU. First to five wins.</sub></td>
+    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_racer.gif" alt="Retro Racer gameplay" width="240"><br><b>Retro Racer</b><br><sub>Race from a behind-the-car view across tracks or try endless mode.</sub></td>
+    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_maze.gif" alt="Neon Cat Maze gameplay" width="240"><br><b>Neon Cat Maze</b><br><sub>Collect fish, dodge security robots, and use catnip to turn the tables.</sub></td>
+    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_volleyball.gif" alt="Cat Volleyball gameplay" width="240"><br><b>Cat Volleyball</b><br><sub>Jump, receive, and spike a yarn ball against the CPU.</sub></td>
   </tr>
   <tr>
-    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_territory.png" alt="Cat Territory" width="280"><br><b>Cat Territory</b><br><sub>Logic puzzle. One cat per colour, row and column, and no two cats may touch.</sub></td>
-    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_starfall.gif" alt="Starfall Assault" width="280"><br><b>Starfall Assault</b><br><sub>Shoot 'em up. Hold the line against waves of descending invaders.</sub></td>
-    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_dungeon.gif" alt="Puzzle Maze" width="280"><br><b>Puzzle Maze</b><br><sub>Dungeon adventure. Swords, bombs, levers, keys and rooms that want to be solved.</sub></td>
+    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_territory.png" alt="Cat Territory gameplay" width="240"><br><b>Cat Territory</b><br><sub>Place one cat per colour, row, and column without cats touching.</sub></td>
+    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_starfall.gif" alt="Starfall Assault gameplay" width="240"><br><b>Starfall Assault</b><br><sub>Hold the line against waves of descending invaders.</sub></td>
+    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_dungeon.gif" alt="Puzzle Maze gameplay" width="240"><br><b>Puzzle Maze</b><br><sub>Explore a dungeon with levers, keys, bombs, and puzzle rooms.</sub></td>
   </tr>
   <tr>
-    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_brawl.gif" alt="Neon Brawl" width="280"><br><b>Neon Brawl</b><br><sub>Beat 'em up. Pick a fighter, chain combos, break guards and survive the lab.</sub></td>
-    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_claw.gif" alt="Neon Claw" width="280"><br><b>Neon Claw</b><br><sub>Prize Plaza. Line up the claw, drop it, and win a plush cat.</sub></td>
-    <td width="33%" align="center" valign="top"><b>Lucky Corner</b><br><sub>Bonus games in the Prize Plaza: NEON 21, a high-low card game, a lucky wheel, a coin pusher and pinball.</sub></td>
+    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_brawl.gif" alt="Neon Brawl gameplay" width="240"><br><b>Neon Brawl</b><br><sub>Pick a fighter, chain attacks, and battle through the lab.</sub></td>
+    <td width="33%" align="center" valign="top"><img src="docs/assets/readme/game_claw.gif" alt="Neon Claw gameplay" width="240"><br><b>Neon Claw</b><br><sub>Line up the claw and try to win a plush prize.</sub></td>
+    <td align="center" valign="middle"><b>Lucky Corner</b><br><sub>Bonus games include NEON 21, high-low, a lucky wheel, a coin pusher, and pinball.</sub></td>
   </tr>
 </table>
 
-## Earn, Collect and Customize
+## Gameplay Videos
 
-* **Tokens and Tickets.** Tokens buy plays; games pay Tickets by how well you do. Each cabinet keeps your best records.
-* **Prize Plaza.** Trade Tickets at the prize counter, pull capsules in the Capsule Corner, and watch your wins fill the showcase.
-* **Daily board.** Daily challenges and rewards give you a reason to come back.
-* **Wardrobe and decorations.** Create your character, change outfits, and redecorate HOME.
-* **Collection.** Plushies and prizes are kept in your collection and your bag.
+These clips are real gameplay recordings. The trailer and selected demos are spoiler-free:
 
-## Secrets and the Main Adventure
+- [Gameplay trailer](docs/presentation/slides/media/trailer.mp4)
+- [Room transitions](docs/presentation/slides/media/scene_transition.mp4)
+- [Minigame integration](docs/presentation/slides/media/minigame_integration.mp4)
+- [Token and Ticket reward flow](docs/presentation/slides/media/reward_flow.mp4)
+- [Retro Racer](docs/presentation/slides/media/retro_racer.mp4)
+- [Cat Territory](docs/presentation/slides/media/cat_territory.mp4)
+- [Puzzle Maze](docs/presentation/slides/media/puzzle_maze.mp4)
+- [Neon Cat Maze enemy movement](docs/presentation/slides/media/bfs_demo.mp4)
 
-The arcade keeps secrets. Some are hidden in a single machine, some only make sense after you have seen several
-games, and some are rooms you can only reach by noticing the right detail. Behind them runs a quest line with
-hidden artifacts, secret trials, environmental puzzles and unlockable memories, all tied together into one story.
+## Quick Start
 
-The README stays spoiler-free on purpose. Talk to Miao Meow, check the Quest Log (`Q`), and look closely.
+Requirements: **Python 3.10 or later** (developed on Python 3.12) and [pygame-ce](https://pyga.me/) 2.5 or later. Do not install pygame-ce alongside the original `pygame` package.
 
-## Getting Started
-
-Requirements: **Python 3.10 or newer** (developed on 3.12) and [pygame-ce](https://pyga.me/) 2.5 or newer.
-Install pygame-ce, not the original `pygame`; the two must not be installed together.
+Clone the repository:
 
 ```bash
 git clone https://github.com/YongYi-123/AOOP_Final.git
 cd AOOP_Final
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
 ```
 
-Start the game:
+### Ubuntu or WSL
 
 ```bash
-python arcade_lobby/main.py
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python arcade_lobby/main.py
 ```
 
-The first screen lets you create or continue a profile. Saves are written to `arcade_lobby/saves/` automatically.
-If the game shows **SAVE FAILED**, press **F12** to retry with your current progress. The warning clears after a successful save.
-`python arcade_lobby/main.py --style neon_lofi|lofi|neon` picks a visual style (default `neon_lofi`).
+### Windows PowerShell
 
-## Controls
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe arcade_lobby\main.py
+```
+
+To select a visual style, add `--style neon_lofi`, `--style lofi`, or `--style neon` to the launch command. The default is `neon_lofi`.
+
+The title screen lets you create a profile or continue an existing one. Each profile saves its own progress automatically in `arcade_lobby/saves/`. If **SAVE FAILED** appears, press `F12` to retry.
+
+## How to Play
+
+1. Create a profile or continue from the title screen.
+2. Explore **HOME**, meet Miao Meow, and open the Quest Log with `Q`.
+3. Visit the **ARCADE FLOOR** and play cabinets to earn Tickets.
+4. Spend Tickets at the **PRIZE PLAZA** and explore its bonus games.
+5. Follow the story prompts and look for environmental clues.
 
 | Key | Action |
 | --- | --- |
-| `W` `A` `S` `D` / arrow keys | Walk, move through menus |
-| `E` / `Enter` | Use, talk, confirm, advance dialogue |
-| `I` | Open the bag in the arcade rooms |
-| `Q` | Quest Log |
-| `Tab` | Fold or open the quest tracker |
+| `W A S D` or arrow keys | Move and navigate menus |
+| `E` or `Enter` | Interact, confirm, or advance dialogue |
+| `Q` | Open the Quest Log |
+| `Tab` | Toggle the quest tracker |
+| `I` | Open the bag in arcade rooms |
 | `T` | Emote |
-| `Esc` | Back or close. Inside a cabinet, see its controls |
-| `F2` | Show controls and pause the current cabinet |
-| `F4` | Audio settings |
-| `F6` / `F7`, `F8` / `F9` | Music volume down / up, effects volume down / up |
-| `M` | Mute |
-| `F11` or `Alt+Enter` | Fullscreen |
-| `F12` | Retry a failed player save |
+| `F2` | Show controls in supported cabinets |
+| `Esc` | Go back or close the current menu |
+| `F4` | Open audio settings |
+| `F6` / `F7` | Lower / raise music volume |
+| `F8` / `F9` | Lower / raise effects volume |
+| `M` | Mute or unmute |
+| `F11` or `Alt+Enter` | Toggle fullscreen |
+| `F12` | Retry a failed save |
 
-**Cabinets** use keyboard controls. Press **F2** inside a cabinet to view its confirm, pause, return and restart actions. The guide pauses play and closes with F2, Esc or Enter.
+## Architecture
 
-| Game | Confirm and main actions | Pause | Restart or return |
-| --- | --- | --- | --- |
-| Retro Racer | E/Enter select, W/Up accelerate, S/Down brake, A/D steer, Space use item | I/P/Esc | E/Enter at the result to retry, Backspace to mode select, or Q from pause to leave |
-| Neon Cat Maze | E/Enter select, WASD/arrows move | I/P/Esc | Restart or Return to Lobby from pause |
-| Cat Volleyball | E/Enter start, A/D or Left/Right move, W/Up jump, Space smash | I/P | Backspace restarts, Esc leaves |
-| Cat Territory | E/Enter place, Space mark, U undo, C clear. Mouse also marks or places | I/P | Backspace restarts, Esc leaves |
-| Starfall Assault | E/Enter select, A/D or Left/Right move, Space fire | I/P/Esc | Restart or Return to Lobby from pause |
-| Puzzle Maze | E/Enter select, WASD move, J sword, E use, B bomb, Tab map | Esc/I | R resets the room, Return to Arcade leaves |
-| Neon Brawl | Enter/Space select, WASD move, J/K attack, L jump, U special, I dodge, E pickup | Esc | End Run / Return from pause |
-| Neon Claw | A/D move, E/Enter start or drop | F2 | Start again after the result, Esc leaves |
-| Neon 21 | E/Enter deal, Left/Right hit/stand during play, Up double | F2 | Esc leaves, press twice during a hand |
-| Coin Pusher | A/D aim, E/Enter drop | I/P | Esc leaves |
-| Pinball | A/D flippers, hold and release Space to launch | I/P | Esc leaves, press twice during play |
-| Capsules and other Lucky Corner games | E/Enter starts a pull or round, then follow the cabinet prompts | F2 | Esc leaves |
-
-## Software Architecture
-
-The hub (`arcade_lobby/`) owns the window, the scene stack, the profile and the story. Each minigame is its own Python
-package, connected to the hub through a thin adapter scene.
+The arcade hub in `arcade_lobby/` owns rooms, profiles, story progress, and the scene stack. Each full minigame is a separate package connected to the hub through a scene adapter. This keeps the hub's cabinet flow consistent while each game owns its own rules.
 
 ```mermaid
 flowchart TB
-    Main["main.py"] --> Game["Game<br/>loop, window, audio"]
-    Game --> SM["SceneManager<br/>scene stack and wipes"]
-    Game --> Audio["AudioManager"]
-    Game --> PM["ProfileManager<br/>profiles on disk"]
-    PM --> Profile["PlayerProfile<br/>wallet, inventory, records, story state"]
+    Main["main.py"] --> Game["Game loop"]
+    Game --> SceneManager["SceneManager"]
+    Game --> ProfileManager["ProfileManager"]
+    ProfileManager --> Profiles["Player profiles and saves"]
     Game --> Hub["RoomHub"]
-    Hub --> Rooms["HOME / ARCADE FLOOR / PRIZE PLAZA<br/>BaseRoomScene subclasses"]
-    Hub --> Story["StoryDirector<br/>QuestManager, Miao Meow, dialogue"]
-    SM --> Rooms
-    SM --> Adapters["MinigameScene adapters"]
-    SM --> Trials["Story trial scenes"]
-    Adapters --> Pkgs["Minigame packages<br/>retro_racer, neon_brawl, puzzle_maze, ..."]
-    Adapters --> Rewards["PlaySession and RewardService<br/>pay once, refund once"]
-    Rewards --> Profile
-    Story --> Profile
+    Hub --> Rooms["HOME / ARCADE FLOOR / PRIZE PLAZA"]
+    Hub --> Story["Story and quests"]
+    SceneManager --> Adapters["Minigame scene adapters"]
+    Adapters --> Games["Minigame packages"]
+    Adapters --> Rewards["PlaySession and RewardService"]
+    Rewards --> Profiles
 ```
 
-### Object-oriented design in the project
-
-| Concept | Where it shows up |
-| --- | --- |
-| **Encapsulation** | `PlayerProfile` keeps its wallet private (`_tokens`, `_tickets`) and exposes read-only properties. The balance only changes through checked methods such as `spend_tokens`, `add_tokens` and `refund_tokens`, which also log the change and notify subscribers. |
-| **Abstraction** | `MinigameScene` is the contract every cabinet implements (`get_reward` or `get_result`). The hub never knows a game's rules; it only asks for a result, and `scenes.MINIGAME_SCENES` maps a machine id to its scene class. |
-| **Inheritance** | `BaseScene` is specialised by `BaseRoomScene`, which `HomeRoomScene`, `ArcadeFloorScene` and `PrizePlazaScene` extend. Interactive objects follow `Prop` to `Station` to `DailyBoard`, `LuckyCabinet`, `PrizeCounter` and `Seat`. |
-| **Polymorphism** | `SceneManager` updates and draws whatever `BaseScene` is on top of its stack: a room, a menu, a cutscene or any of the seven minigame adapters, through the same calls. |
-| **Composition** | `Game` owns a `SceneManager`, an `AudioManager` and a `DisplayManager`. `RoomHub` owns the `StoryDirector`, which in turn owns the `QuestManager` and Miao Meow's `MiaoBrain`. |
-| **Separation of concerns** | Each minigame package owns its rules and drawing. Its adapter owns input mapping, audio routing and settlement. `PlaySession` and `RewardService` own payment. Quests, chapters and items are data in `quests.py`, not code paths. |
-
-The full class-level walkthrough lives in the [Developer Guide](docs/DEVELOPER_GUIDE.md).
+The project applies core object-oriented design through encapsulated player profiles, shared scene interfaces, room-scene inheritance, polymorphic scene updates, and composition of the game managers. See the [Developer Guide](docs/DEVELOPER_GUIDE.md) for the detailed architecture and extension guide.
 
 ## Project Structure
 
 ```text
 AOOP_Final/
-├── arcade_lobby/         The hub: main.py, rooms, scenes, profiles and saves, economy, story, UI kit, audio, built-in games
-│   ├── assets/           Music, sound effects, ambience, cat sprites
-│   └── test_*.py         Hub tests
-├── retro_racer/          Retro Racer
-├── neon_cat_maze/        Neon Cat Maze
-├── pixel_volleyball/     Cat Volleyball
-├── cat_territory/        Cat Territory (reuses the board in cat_minesweeper/)
-├── cat_minesweeper/
-├── galaxy_defender/      Starfall Assault
-├── puzzle_maze/          Puzzle Maze (dungeon adventure)
-├── neon_brawl/           Neon Brawl
-├── docs/                 Developer guide and README media tooling
-├── run_tests.py          Runs every test suite headlessly
-└── requirements.txt      Runtime dependency: pygame-ce
+├── arcade_lobby/       Arcade hub, rooms, profiles, story, and hub tests
+├── retro_racer/        Retro Racer
+├── neon_cat_maze/      Neon Cat Maze
+├── pixel_volleyball/   Cat Volleyball
+├── cat_territory/      Cat Territory
+├── cat_minesweeper/    Shared board implementation
+├── galaxy_defender/    Starfall Assault
+├── puzzle_maze/        Puzzle Maze
+├── neon_brawl/         Neon Brawl
+├── docs/               Developer guide and README media
+├── run_tests.py        Headless test runner
+└── requirements.txt    Runtime dependency list
 ```
 
-## Testing and Quality Assurance
+## Testing
+
+Run the headless test suites from the repository root:
+
+**Ubuntu or WSL:**
 
 ```bash
-python -m pip install pytest       # optional alternative test runner
-python -m pytest                   # from the repository root
-python run_tests.py                 # every suite, headless, a minute or two
-python run_tests.py arcade_lobby    # one suite
+.venv/bin/python run_tests.py
+.venv/bin/python run_tests.py arcade_lobby
 ```
 
-| Layer | What it is | Latest result |
-| --- | --- | --- |
-| Unit and integration tests | `python -m pytest` from the repository root, or `run_tests.py`, with temporary profiles | **359 passed** |
-| Automated gameplay verification | Scripts in `arcade_lobby/` that drive the real game with synthetic key events on a temporary profile: `verify_endgame.py` (includes `verify_main_story.py`; 72 checks together), `verify_finale.py` (22), `verify_progression.py` (36) | **all checks passed** |
+**Windows PowerShell:**
 
-Please read the limits honestly. The verifiers are not manual playtests. Some of them set up game state directly
-(for example, granting earlier progress) instead of replaying everything from a fresh profile, and one optional hidden
-challenge is covered by its own tests but not by the scripted playthrough. Nobody has audited the audio by ear in
-those runs. Tests never open the real save folders.
+```powershell
+.\.venv\Scripts\python.exe run_tests.py
+.\.venv\Scripts\python.exe run_tests.py arcade_lobby
+```
 
-## Contributors
+The first command runs all suites; the second runs the arcade hub suite. Tests use temporary profiles and do not open real save files. See [Main Quest Testing](arcade_lobby/MAIN_QUEST_TESTING.md) for story and progression checks.
 
-Neon Corner Arcade was built by two students, working side by side on the game, its minigames, the arcade hub, the
-puzzle and maze systems, the story, the pixel-art presentation, and the testing and integration that hold it together.
+## Team and Documentation
 
-| | |
-| --- | --- |
-| **YongYi-123** | Game design, gameplay and systems programming, minigame development, integration and testing |
-| **nora950817** | Game design, gameplay and systems programming, minigame development, integration and testing |
+Developed by [YongYi-123](https://github.com/YongYi-123) and [nora950817](https://github.com/nora950817) for NYCU Advanced Object-Oriented Programming.
 
-## Documentation
-
-* [Developer Guide](docs/DEVELOPER_GUIDE.md): architecture, saves, economy, adding a minigame, tests.
-* [Main Quest Testing](arcade_lobby/MAIN_QUEST_TESTING.md): commands for playing and checking the main quest from any stage.
-* Media tooling: `docs/tools/make_readme_media.py` rebuilds every GIF and screenshot in this README from the real game
-  (it needs Pillow, listed in `docs/tools/requirements-media.txt`; the game itself does not).
-
-**Spoiler warning. Optional, for developers only:**
-
-* [Story Bible](STORY_BIBLE_CURRENT.md) (full story)
-* [Finale Implementation Report](FINALE_IMPLEMENTATION_REPORT.md) (the ending)
-* [Trial 03 Design](arcade_lobby/TRIAL_03_DESIGN.md) (a late story trial)
-
----
+- [Developer Guide](docs/DEVELOPER_GUIDE.md): architecture, saves, the economy, and how to add a minigame.
+- [Main Quest Testing](arcade_lobby/MAIN_QUEST_TESTING.md): story playtesting and progression checks; contains spoilers.
+- README media can be rebuilt with `docs/tools/make_readme_media.py`. Its optional Pillow dependency is listed in `docs/tools/requirements-media.txt`.
 
 <div align="center">
 
-<img src="docs/assets/readme/miao_meow.gif" alt="Miao Meow" width="110">
+<img src="docs/assets/readme/miao_meow.gif" alt="Miao Meow" width="100">
 
 **Thanks for visiting Neon Corner!**<br>
 *There's always another game waiting for you.*
-
-&mdash; Miao Meow
 
 </div>

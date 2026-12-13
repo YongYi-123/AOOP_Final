@@ -201,7 +201,7 @@ The hub's own small games (Lucky Corner: `chance_scene`, `neon21_scene`, `coin_p
 ## 10. Running the tests
 
 ```bash
-python run_tests.py                     # everything: about 300 tests, under a minute
+python run_tests.py                     # every suite, headless
 python run_tests.py arcade_lobby        # one or more suites by name
 python run_tests.py -j 4 -v             # 4 processes at a time, full output of failures
 ```
@@ -224,6 +224,7 @@ checked by running `verify_main_story.py`.
 | --- | --- |
 | `arcade_lobby/test_essentials.py` | the game starts; doorways; every cabinet opens its real game, charges once and pays once; no charge without Tokens; the `--debug` keys (and the F6–F9 volume-key regression); every `play_story` stage; `play_trial01`/`play_trial02` at each documented point; a trial completes once and unseals one Memory Fragment |
 | `arcade_lobby/test_profiles.py` | profile create / load / save, the index, migration of old saves, corrupt and unwritable files |
+| `arcade_lobby/test_save_io.py` | atomic JSON replacement, round-trip loading, and cleanup after serialization failure |
 | `arcade_lobby/test_save_lock.py` | a second copy of the game cannot open the same save folder |
 | `arcade_lobby/test_rewards.py` | `RewardService`, `PlaySession` pay-once / refund-once, the room's settlement |
 | `arcade_lobby/test_chapters.py` | chapter order, Secret Item and trial gating |
@@ -233,6 +234,17 @@ checked by running `verify_main_story.py`.
 | `arcade_lobby/test_maze45_secret.py` | the Dungeon Maze's Secret Item 03 reaches the story once |
 | `<package>/tests/...`, `retro_racer/test_tracks.py` | one core module per game package (rules, model or game flow) |
 | `puzzle_maze/tests/test_v45_remaster.py`, `test_migration.py` | Puzzle Maze save migration and its Secret Item 03 discovery (`test_v3_campaign.py` stays because the remaster test reuses it) |
+
+## 11. Lightweight linting
+
+Install the development tools and run Ruff from the repository root:
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m ruff check .
+```
+
+The root `ruff.toml` enables syntax and undefined-name checks. Standalone art studies in `design_preview/` are excluded; the game does not import them. Ruff reports issues without rewriting or formatting files.
 
 When you fix a serious bug, add one regression test for it to the closest module. Prefer one test that plays the
 real flow over many small ones.
