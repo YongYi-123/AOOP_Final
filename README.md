@@ -182,34 +182,35 @@ The arcade hub in `arcade_lobby/` owns rooms, profiles, story progress, and the 
 ### System flowchart
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TB
     Main(["main.py<br/>entry point"])
 
     subgraph Core["Core framework"]
-        Game["Game<br/>window · main loop"]
-        Scenes["SceneManager<br/>scene stack · wipes"]
-        Shared["Shared services<br/>AudioManager · DisplayManager<br/>font · gfx · ui · assets"]
+        Game["Game<br/>main loop"]
+        Scenes["SceneManager<br/>scene stack"]
+        Shared["Shared services<br/>audio · display<br/>font · gfx · ui"]
     end
 
     subgraph Hub["Arcade hub"]
         RoomHub["RoomHub"]
-        Rooms["Room scenes<br/>HOME · ARCADE FLOOR · PRIZE PLAZA"]
+        Rooms["Room scenes<br/>HOME<br/>ARCADE FLOOR<br/>PRIZE PLAZA"]
     end
 
     subgraph Games["Minigames and economy"]
-        Adapters["MinigameScene adapters<br/>looked up in MINIGAME_SCENES"]
-        Packages["Minigame packages<br/>retro_racer · neon_brawl · ..."]
-        Pay["PlaySession<br/>charge · settle or refund once"]
-        Cabinets["Built-in cabinets<br/>claw · Neon 21 · pinball · ..."]
+        Adapters["MinigameScene<br/>adapters<br/>MINIGAME_SCENES"]
+        Packages["Minigame<br/>packages<br/>retro_racer, ..."]
+        Pay["PlaySession<br/>pay, settle<br/>or refund once"]
+        Cabinets["Built-in<br/>cabinets<br/>claw, pinball, ..."]
     end
 
     subgraph Story["Quests and story"]
-        Director["StoryDirector<br/>Miao Meow · dialogue"]
-        Quests["QuestManager<br/>chapters · secret items"]
-        Trials["Trial and finale<br/>scenes"]
+        Director["StoryDirector<br/>Miao Meow<br/>dialogue"]
+        Quests["QuestManager<br/>chapters<br/>secret items"]
+        Trials["Trial and<br/>finale scenes"]
     end
 
-    Profile[("PlayerProfile<br/>wallet · inventory · records · story<br/>saved per profile by ProfileManager")]
+    Profile[("PlayerProfile<br/>wallet, inventory<br/>records, story<br/>saved by<br/>ProfileManager")]
 
     Main --> Game
     Game --> Scenes
@@ -224,7 +225,7 @@ flowchart TB
     Rooms --> Pay
     Rooms --> Cabinets
     Rooms -->|hidden terminals| Trials
-    Adapters -.->|GameEvent via LocalSession| Quests
+    Adapters -.->|"GameEvent via<br/>LocalSession"| Quests
     Trials -.->|GameEvent| Quests
     Pay --> Profile
     Cabinets --> Profile
@@ -238,40 +239,97 @@ flowchart TB
 ### Core classes
 
 ```mermaid
+%%{init: {"htmlLabels": false, "class": {"htmlLabels": false}}}%%
 classDiagram
     direction TB
 
     class Game {
-        +scenes
-        +hub
+        +scenes: SceneManager
+        +hub: RoomHub
         +start_session(session)
         +run()
     }
     class SceneManager {
-        +stack
+        -stack: list
+        +current: BaseScene
         +push(scene)
         +pop()
-        +replace(scene)
+        +replace(scene) bool
     }
     class BaseScene {
+        +full_resolution = False
+        +on_enter()
+        +on_exit()
+        +on_resume()
         +handle_event(event)
         +update(dt)
         +draw(surf)
     }
+    class RoomHub {
+        -_rooms: dict
+        +room(room_id) BaseRoomScene
+        +travel(source, door) bool
+    }
+    class BaseRoomScene {
+        +active_play
+        -_start_game(machine)
+        -_end_play(ran)
+    }
     class MinigameScene {
         <<contract>>
-        +machine
-        +get_reward()
-        +get_result()
+        +machine: ArcadeMachine
+        +own_audio = True
+        +failed: bool
+        +get_reward() RewardResult
+        +get_result() MiniGameResult
+    }
+    class MiniGameResult {
+        <<frozen dataclass>>
+        +player_results: tuple
+        +for_profile(profile_id)
+    }
+    class ArcadeMachine {
+        +game_id
+        +play_cost
+        +can_afford(profile) bool
+        +start_play(profile, use_coupon) PlaySession
     }
     class PlaySession {
+        +cost
+        +coupon: bool
+        -_settled: bool
         +settle_result(result)
-        +refund()
+        +refund() bool
     }
     class PlayerProfile {
-        +spend_tokens(amount)
+        -_tokens: int
+        -_tickets: int
+        +tokens: int
+        +spend_tokens(amount) bool
         +add_tickets(amount)
-        +subscribe_events(callback)
+        +subscribe(callback)
+        +batch()
+    }
+    class Inventory {
+        +add_item(item_id, quantity) int
+    }
+    class LocalSession {
+        -_listeners: list
+        +dispatch(event) bool
+        +add_listener(callback)
+    }
+    class GameEvent {
+        <<frozen dataclass>>
+        +type: str
+        +player_id: str
+        +key: str
+    }
+    class StoryDirector {
+        +on_room_enter(room)
+    }
+    class QuestManager {
+        +handle(name, key)
+        +on_change(callback)
     }
 
     Game *-- SceneManager
@@ -289,7 +347,7 @@ classDiagram
     NeonBrawlScene *-- BrawlGame : neon_brawl
     CatMazeScene *-- CatMazeGame : neon_cat_maze
 
-    RoomHub o-- BaseRoomScene : builds and keeps
+    RoomHub o-- BaseRoomScene : builds once, keeps
     RoomHub *-- StoryDirector
     StoryDirector *-- QuestManager
     StoryDirector *-- MiaoBrain
@@ -298,17 +356,28 @@ classDiagram
     BaseRoomScene o-- ArcadeMachine : interactables
     BaseRoomScene ..> MinigameScene : launches
     MinigameScene --> ArcadeMachine
+    MinigameScene ..> MiniGameResult : get_result
     ArcadeMachine ..> PlaySession : start_play
-    PlaySession --> PlayerProfile : pays or refunds
+    PlaySession --> PlayerProfile : pays or refunds once
 
+    CatMazeScene ..> GameEvent : clue found
+    LocalSession ..> GameEvent : dispatch
+    QuestManager ..> LocalSession : add_listener
     LocalSession o-- PlayerProfile
-    QuestManager ..> LocalSession : listens for GameEvent
     PlayerProfile *-- Inventory
 ```
 
-**What it shows.** Inheritance runs down from `BaseScene`. `SceneManager` only ever calls `handle_event`, `update` and `draw`, so a room, a minigame adapter or a cutscene all run through the same three calls. Composition runs across: `Game` owns the `SceneManager` and the `RoomHub`, `RoomHub` owns the `StoryDirector`, and `StoryDirector` owns the `QuestManager` and Miao Meow's `MiaoBrain`. `NeonBrawlScene` and `CatMazeScene` stand in for all seven adapters. Each one wraps the game object from its own package.
+**What it shows.** Inheritance runs down from `BaseScene`, and composition runs across: `Game` owns the `SceneManager` and the `RoomHub`, `RoomHub` owns the `StoryDirector`, and `StoryDirector` owns the `QuestManager` and Miao Meow's `MiaoBrain`. `NeonBrawlScene` and `CatMazeScene` stand in for all seven adapters. Each one wraps the game object from its own package. Members are trimmed to the ones the points below rely on.
 
-**How a minigame plugs in.** A new game needs three things: a `MinigameScene` subclass, an entry in `scenes.MINIGAME_SCENES`, and a `get_reward()` or `get_result()` method. The room charges through `ArcadeMachine.start_play()`. When the scene closes, the room asks it for its result and settles the `PlaySession` exactly once, or refunds it if the game failed to run. No change to the hub, the economy or the story is needed.
+**Details worth a closer look**
+
+- **One scene interface.** `SceneManager` drives every scene through the same calls: `handle_event`, `update` and `draw` each frame, plus the lifecycle hooks `on_enter`, `on_exit` and `on_resume` when the stack changes. A scene that needs the full window instead of the low-res pixel canvas sets `full_resolution = True`, as `RetroRacerScene` does. `replace()` returns `False` while a scene wipe is running, so a doorway can never trigger twice.
+- **Rooms are built once.** `RoomHub.room()` builds each room the first time it is visited and keeps it, so a room is exactly as the player left it.
+- **Pay exactly once.** `ArcadeMachine.start_play()` takes the tokens and returns a `PlaySession`. When the minigame closes, the room either settles it with the game's result or refunds it if `failed` is `True`. The private `_settled` flag makes every later call a no-op, so one token can never pay out twice.
+- **Encapsulated wallet.** `PlayerProfile` keeps `_tokens` and `_tickets` private behind read-only properties. Changes go through checked methods such as `spend_tokens()`, which returns `False` instead of going negative. `subscribe()` lets the currency HUD react to every change straight away, while autosave listens on a separate `subscribe_save()` hook that `batch()` holds back until a whole payout is done, so one payout is one save.
+- **Immutable messages.** `GameEvent` and `MiniGameResult` are frozen dataclasses. A minigame reports its outcome as a `MiniGameResult`, and a story moment as a `GameEvent`. For example, `CatMazeScene` posts a Chapter 02 clue event. `LocalSession.dispatch()` delivers each event to every listener registered with `add_listener()`, which is how `QuestManager` hears it. No minigame calls the quest system directly.
+
+**How a minigame plugs in.** A new game needs three things: a `MinigameScene` subclass, an entry in `scenes.MINIGAME_SCENES`, and a `get_reward()` or `get_result()` method. No change to the hub, the economy or the story is needed.
 
 The project applies core object-oriented design through encapsulated player profiles, shared scene interfaces, room-scene inheritance, polymorphic scene updates, and composition of the game managers. See the [Developer Guide](docs/DEVELOPER_GUIDE.md) for the detailed architecture and extension guide.
 
