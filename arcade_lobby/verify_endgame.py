@@ -305,7 +305,28 @@ def play_trial3(d, T):
     shot("t3_33_consent_dialogue")
     d.read()
     shot("t3_34_consent_panel")
-    d.tap(K.K_e)
+    d.tap(K.K_e)                           # ACCEPT PROTOCOL: the Last Row opens (the trial is not complete yet)
+    d.seconds(1)
+    d.read()
+    check("T3 consent opens the Last Row without completing the trial",
+          "consented" in d.room.progress and not manager().trial_done("trial_03"))
+
+    def walk(key, done, limit=900):
+        d.frames(1, [key_down(key)])
+        n = 0
+        while not done() and n < limit:
+            d.frames(1)
+            n += 1
+        d.frames(1, [key_up(key)])
+        return done()
+
+    walk(K.K_DOWN, lambda: d.room.room == "corridor")
+    d.frames(10)
+    shot("t3_35a_last_row_corridor")
+    check("T3 farewell reached at the end of the Last Row", walk(K.K_DOWN, lambda: d.room.panel == "farewell"))
+    d.read()
+    shot("t3_35b_farewell_panel")
+    d.tap(K.K_e)                           # leave the light on: the trial completes here
     d.seconds(1.5)
     shot("t3_35_trial3_complete_lines")
     d.tap(K.K_e)                           # E during the black skips to the card
