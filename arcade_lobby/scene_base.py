@@ -119,7 +119,12 @@ class SceneManager:
             scene.on_quit()
 
     def handle_event(self, event):
-        if self.current and not self.transitioning:
+        """Only the top scene gets input, and none while a wipe is on screen, except a key being let go or the
+        window losing focus: those always get through, or a key released mid-wipe would stay 'held' (and the
+        player kept walking) in the scene that comes after it. Every scene's KEYUP only ever releases things."""
+        if not self.current:
+            return
+        if not self.transitioning or event.type in (pygame.KEYUP, pygame.WINDOWFOCUSLOST):
             self.current.handle_event(event)
 
     def update(self, dt):

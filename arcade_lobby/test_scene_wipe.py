@@ -112,5 +112,35 @@ class WipeTests(unittest.TestCase):
         self.assertFalse(m.transitioning)
 
 
+class RecordingScene(BaseScene):
+    def __init__(self):
+        super().__init__(None)
+        self.events = []
+
+    def handle_event(self, event):
+        self.events.append(event.type)
+
+
+class WipeInputTests(unittest.TestCase):
+    def test_a_key_let_go_during_the_wipe_still_reaches_the_scene(self):
+        """Holding a direction through a door and letting go mid-wipe used to leave the key 'held' in the next room,
+        so the player kept walking. Releases and focus loss get through a wipe; new presses still do not."""
+        m = SceneManager()
+        old, new = RecordingScene(), RecordingScene()
+        m.push(old, fade=False)
+        m.push(new)                                                      # the wipe starts
+        self.assertTrue(m.transitioning)
+        m.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a, mod=0, unicode="a", scancode=0))
+        m.handle_event(pygame.event.Event(pygame.KEYUP, key=pygame.K_a, mod=0))
+        while m.current is old:
+            m.update(0.04)
+        self.assertTrue(m.transitioning)                                 # swapped, the wipe is opening again
+        m.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d, mod=0, unicode="d", scancode=0))
+        m.handle_event(pygame.event.Event(pygame.KEYUP, key=pygame.K_d, mod=0))
+        m.handle_event(pygame.event.Event(pygame.WINDOWFOCUSLOST))
+        self.assertEqual(old.events, [pygame.KEYUP])
+        self.assertEqual(new.events, [pygame.KEYUP, pygame.WINDOWFOCUSLOST])
+
+
 if __name__ == "__main__":
     unittest.main()
