@@ -28,15 +28,27 @@ def to_image(frame, scale=1):
     return im.resize((w * scale, h * scale), Image.NEAREST) if scale != 1 else im
 
 
-def save_gif(images, path, fps, colors=96, loop_fade=False):
-    """Write PIL RGB(A) images as an optimised looping GIF with ONE shared palette (no flicker between frames)."""
+def quantize_together(images, colors):
+    """RGB(A) images -> palette images sharing ONE palette built from a sample of them (no flicker between frames)."""
     sample = images[:: max(1, len(images) // 12)]
     w, h = sample[0].size
     sheet = Image.new("RGB", (w, h * len(sample)))
     for i, im in enumerate(sample):
         sheet.paste(im.convert("RGB"), (0, i * h))
     palette = sheet.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-    out = [im.convert("RGB").quantize(palette=palette, dither=Image.Dither.NONE) for im in images]
+    return [im.convert("RGB").quantize(palette=palette, dither=Image.Dither.NONE) for im in images]
+
+
+def save_gif(images, path, fps, colors=96, segments=None):
+    """Write PIL RGB(A) images as an optimised looping GIF with ONE shared palette (no flicker between frames).
+    `segments` (frame counts that add up to len(images)) gives each run of frames its own palette instead: a montage of
+    different scenes then keeps every scene's colours, and the palette only changes where the scene does."""
+    out, start = [], 0
+    for count in segments or [len(images)]:
+        out += quantize_together(images[start:start + count], colors)
+        start += count
+    assert start == len(images), "segments must cover every frame"
+    w, h = images[0].size
     out[0].save(path, save_all=True, append_images=out[1:], duration=int(1000 / fps), loop=0, optimize=True, disposal=1)
     print(f"  {os.path.basename(path)}: {len(images)} frames {w}x{h} {os.path.getsize(path) / 1024:.0f} KB", flush=True)
 
@@ -324,12 +336,15 @@ def crossfade(a, b, n=4):
 
 
 def build_showcase():
+    """The montage's frames, and its segments for save_gif: each scene, then each crossfade frame on its own."""
     clips = [clip(tour_home()), clip(tour_floor()), clip(demo_maze()[10:60]), clip(tour_plaza()[-70:]), clip(demo_claw()[:70])]
     print("  clip lengths:", [len(c) for c in clips], flush=True)
-    frames = list(clips[0])
-    for prev, nxt in zip(clips, clips[1:]):
-        frames += crossfade(prev, nxt) + nxt
-    return frames + crossfade(clips[-1], clips[0])                       # fades back to the start: a seamless loop
+    frames, segments = [], []
+    for this, nxt in zip(clips, clips[1:] + clips[:1]):                  # the last fades back to the start: a seamless loop
+        fade = crossfade(this, nxt)
+        frames += this + fade
+        segments += [len(this)] + [1] * len(fade)
+    return frames, segments
 
 
 STILL_AT = {"territory": 0.95}
@@ -346,7 +361,9 @@ def main(names):
         elif name == "mochi":
             save_transparent_gif(build_mochi(), os.path.join(OUT, "mochi.gif"), 10)
         elif name == "showcase":
-            save_gif([im.resize((800, 600), Image.NEAREST) for im in build_showcase()], os.path.join(OUT, "arcade_showcase.gif"), 15, colors=64)
+            frames, segments = build_showcase()      # one palette per scene: a single shared one tinted the scenes
+            save_gif([im.resize((800, 600), Image.NEAREST) for im in frames], os.path.join(OUT, "arcade_showcase.gif"), 15,
+                     colors=256, segments=segments)
         elif name == "stills":
             save_still(room_still("home", 200, 238), "room_home")
             save_still(room_still("arcade_floor", 232, 236), "room_arcade_floor")
