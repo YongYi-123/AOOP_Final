@@ -11,7 +11,7 @@
 ![Pygame CE](https://img.shields.io/badge/Pygame--CE-2.5%2B-2EA44F)
 ![Pixel Art](https://img.shields.io/badge/Art-Pixel%20Art-ff4fa3)
 ![Single Player](https://img.shields.io/badge/Mode-Single%20Player-8a5cf6)
-![NYCU AOOP Project](https://img.shields.io/badge/NYCU-AOOP%20Project-0a7ea4)
+![AOOP Project](https://img.shields.io/badge/AOOP%20Project-0a7ea4)
 
 A single-player pixel-art arcade adventure built with Python and pygame-ce for the Advanced Object-Oriented Programming course at National Yang Ming Chiao Tung University (NYCU).
 
@@ -206,7 +206,7 @@ flowchart TB
     subgraph Story["Quests and story"]
         Director["StoryDirector<br/>Miao Meow · dialogue"]
         Quests["QuestManager<br/>chapters · secret items"]
-        Trials["Trial and finale scenes"]
+        Trials["Trial and finale<br/>scenes"]
     end
 
     Profile[("PlayerProfile<br/>wallet · inventory · records · story<br/>saved per profile by ProfileManager")]
