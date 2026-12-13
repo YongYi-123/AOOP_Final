@@ -182,7 +182,7 @@ The arcade hub in `arcade_lobby/` owns rooms, profiles, story progress, and the 
 ### System flowchart
 
 ```mermaid
-%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false, "padding": 28}}}%%
 flowchart TB
     Main(["main.py<br/>entry point"])
 
