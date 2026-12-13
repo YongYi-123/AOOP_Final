@@ -26,6 +26,7 @@ from game import Game  # noqa: E402
 from local_session import LocalSession  # noqa: E402
 from player_profile import PlayerProfile, ProfileStore  # noqa: E402
 from room_testing import goto_room  # noqa: E402
+from settings import MACHINES  # noqa: E402
 from ui import draw_text  # noqa: E402
 from scenes import MINIGAME_SCENES  # noqa: E402
 
@@ -45,6 +46,15 @@ def press(game, key):
 def new_game(profile=None, **kw):
     """A Game for one in-memory profile (no save file); the caller's cleanup quits it."""
     return Game(session=LocalSession(profile or PlayerProfile(profile_id="essentials", tokens=100)), **kw)
+
+
+class MachineRegistryTests(unittest.TestCase):
+    def test_registered_minigames_have_a_machine_and_control_guide(self):
+        machine_ids = {machine["id"] for machine in MACHINES}
+        scene_ids = set(MINIGAME_SCENES)
+
+        self.assertFalse(scene_ids - machine_ids, f"Minigames without arcade machines: {sorted(scene_ids - machine_ids)}")
+        self.assertFalse(scene_ids - GUIDES.keys(), f"Minigames without control guides: {sorted(scene_ids - GUIDES.keys())}")
 
 
 class HubTests(unittest.TestCase):
