@@ -425,6 +425,7 @@ Developed by [YongYi-123](https://github.com/YongYi-123) and [nora950817](https:
 
 - [Developer Guide](docs/DEVELOPER_GUIDE.md): architecture, saves, the economy, and how to add a minigame.
 - [Main Quest Testing](arcade_lobby/MAIN_QUEST_TESTING.md): story playtesting and progression checks; contains spoilers.
+- [Human-Orchestrated AI-Assisted Development](docs/presentation/HUMAN_ORCHESTRATED_AI_DEVELOPMENT.md): how human-led planning, specification-driven tasks, cross-AI collaboration, and iterative validation shaped the project.
 - README media can be rebuilt with `docs/tools/make_readme_media.py`. Its optional Pillow dependency is listed in `docs/tools/requirements-media.txt`.
 
 <div align="center">
